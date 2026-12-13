@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AETHER // CHRONO-SYNTH 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020206;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+
+        .font-cyber {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        canvas#voidCanvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            cursor: grab;
+        }
+
+        canvas#voidCanvas:active {
+            cursor: grabbing;
+        }
+
+        /* Subtle CRT scanline overlay for holographic depth */
+        .scanlines {
+            background: linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0),
+                rgba(255, 255, 255, 0) 50%,
+                rgba(0, 0, 0, 0.22) 50%,
+                rgba(0, 0, 0, 0.22)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        /* Custom Cyberpunk Range Sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent-primary, #00f5d4);
+            box-shadow: 0 0 12px var(--accent-primary, #00f5d4);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent-primary, #00f5d4);
+            border: none;
+            box-shadow: 0 0 12px var(--accent-primary, #00f5d4);
+            cursor: pointer;
+        }
+
+        /* HUD Glassmorphism */
+        .hud-panel {
+            background: rgba(6, 9, 20, 0.74);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+        }
+
+        .hud-collapsed {
+            transform: translateX(calc(100% + 2rem));
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        @media (max-width: 640px) {
+            .hud-collapsed {
+                transform: translateY(calc(100% + 2rem));
+            }
+        }
+
+        /* Custom thin scrollbar */
+        .hud-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .hud-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="relative text-slate-100 antialiased overflow-hidden" style="--accent-primary: #00f5d4; --accent-secondary: #ff007f;">
+
+    <!-- Main 3D Perspective Canvas -->
+    <canvas id="voidCanvas"></canvas>
+
+    <!-- Holographic Scanline Overlay -->
+    <div class="fixed inset-0 scanlines z-10 opacity-45"></div>
+
+    <!-- Top-Left Holographic Telemetry & Audio Trigger Bar -->
+    <header class="fixed top-4 left-4 sm:top-6 sm:left-6 z-20 flex flex-col gap-2.5 max-w-[calc(100vw-5.5rem)]">
+        <div class="flex items-center gap-3">
+            <div id="corePulseDot" class="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_14px_#00f5d4] animate-pulse shrink-0"></div>
+            <h1 class="font-cyber text-base sm:text-xl md:text-2xl font-black tracking-widest uppercase bg-gradient-to-r from-white via-cyan-200 to-fuchsia-300 bg-clip-text text-transparent truncate">
+                AETHER // CHRONO-SYNTH 3D
+            </h1>
+        </div>
+
+        <!-- Primary Audio & EMP Quick Actions -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <button id="synthToggleBtn" class="px-3.5 py-2 rounded-xl hud-panel border-cyan-400/40 hover:border-cyan-300 text-xs font-cyber font-bold tracking-wider uppercase flex items-center gap-2 transition-all active:scale-95 text-cyan-300">
+                <span id="synthLed" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <span id="synthLabel">SYNTH AUDIO: OFF</span>
+            </button>
+
+            <button id="micToggleBtn" class="px-3 py-2 rounded-xl hud-panel hover:border-fuchsia-400/50 text-xs font-cyber font-bold tracking-wider uppercase flex items-center gap-2 transition-all active:scale-95 text-slate-300">
+                <svg class="w-3.5 h-3.5 text-fuchsia-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                </svg>
+                <span id="micLabel">MIC: OFF</span>
+            </button>
+
+            <button id="empQuickBtn" class="px-3 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600/80 to-cyan-600/80 hover:from-fuchsia-500 hover:to-cyan-500 border border-white/20 text-xs font-cyber font-bold tracking-wider uppercase text-white shadow-lg active:scale-95 transition-all">
+                EMP PULSE
+            </button>
+        </div>
+
+        <!-- Live Telemetry Readout -->
+        <div class="hidden sm:flex items-center gap-3 px-3 py-1 rounded-full bg-black/50 backdrop-blur-md border border-white/10 text-[11px] font-mono-tech text-slate-400 w-fit">
+            <span id="fpsReadout" class="text-emerald-400">60 FPS</span>
+            <span class="text-white/20">|</span>
+            <span id="audioSourceReadout">INTERNAL LFO CLOCK</span>
+            <span class="text-white/20">|</span>
+            <span>DRAG TO ORBIT • TAP FOR EMP</span>
+        </div>
+    </header>
+
+    <!-- Floating Toggle Button to Re-Open HUD Panel -->
+    <button id="openHudBtn" aria-label="Open Control Matrix" class="fixed top-4 right-4 sm:top-6 sm:right-6 z-20 p-3 rounded-2xl hud-panel text-cyan-300 hover:text-white hover:border-cyan-400/60 transition-all shadow-xl flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+        </svg>
+        <span class="text-xs font-cyber font-bold tracking-wider hidden sm:inline">MATRIX</span>
+    </button>
+
+    <!-- Collapsible Sci-Fi Control HUD Panel -->
+    <aside id="hudPanel" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:top-6 sm:bottom-auto sm:right-6 z-30 sm:w-80 max-h-[72vh] sm:max-h-[calc(100vh-3rem)] overflow-y-auto hud-scroll rounded-3xl hud-panel p-5 flex flex-col gap-4">
+        
+        <!-- Panel Header -->
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f5d4]"></span>
+                <h2 class="font-cyber text-xs font-bold tracking-widest uppercase text-white">CHRONO-CORE HUD</h2>
+            </div>
+            <button id="closeHudBtn" aria-label="Minimize Panel" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Live Mini Frequency Spectrum Visualizer Canvas -->
+        <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between items-center text-[10px] font-mono-tech text-slate-400 uppercase">
+                <span>SPECTRUM ANALYZER</span>
+                <span id="bassDbReadout" class="text-cyan-400">BASS: 0%</span>
+            </div>
+            <div class="w-full h-14 rounded-2xl bg-black/60 border border-white/10 overflow-hidden p-1.5">
+                <canvas id="spectrumCanvas" class="w-full h-full block"></canvas>
+            </div>
+        </div>
+
+        <!-- Core 3D Geometry Switcher -->
+        <div class="flex flex-col gap-2">
+            <span class="text-[11px] font-cyber uppercase tracking-wider text-slate-400">3D Core Topology</span>
+            <div class="grid grid-cols-2 gap-1.5" id="geometryGrid">
+                <button data-geo="icosahedron" class="geo-btn active py-2 px-2.5 rounded-xl text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 transition-all text-left truncate">
+                    Hyper-Icosahedron
+                </button>
+                <button data-geo="torus" class="geo-btn py-2 px-2.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-all text-left truncate">
+                    Quantum Torus
+                </button>
+                <button data-geo="helix" class="geo-btn py-2 px-2.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-all text-left truncate">
+                    Vortex Helix
+                </button>
+                <button data-geo="singularity" class="geo-btn py-2 px-2.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-all text-left truncate">
+                    Singularity Core
+                </button>
+            </div>
+        </div>
+
+        <!-- Visual Theme Switcher -->
+        <div class="flex flex-col gap-2">
+            <span class="text-[11px] font-cyber uppercase tracking-wider text-slate-400">Holographic Spectrum</span>
+            <div class="grid grid-cols-2 gap-1.5" id="themeGrid">
+                <button data-theme="synthwave" class="theme-btn active flex items-center gap-2 p-2 rounded-xl bg-white/10 border border-cyan-400/50 text-left transition-all">
+                    <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-fuchsia-500 to-cyan-400 shrink-0"></span>
+                    <span class="text-xs font-medium text-white truncate">Synthwave</span>
+                </button>
+                <button data-theme="matrix" class="theme-btn flex items-center gap-2 p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition-all">
+                    <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-emerald-600 to-lime-300 shrink-0"></span>
+                    <span class="text-xs font-medium text-slate-300 truncate">Matrix Emerald</span>
+                </button>
+                <button data-theme="solaris" class="theme-btn flex items-center gap-2 p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition-all">
+                    <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-rose-600 to-amber-300 shrink-0"></span>
+                    <span class="text-xs font-medium text-slate-300 truncate">Solaris Gold</span>
+                </button>
+                <button data-theme="ultraviolet" class="theme-btn flex items-center gap-2 p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition-all">
+                    <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-violet-600 to-sky-400 shrink-0"></span>
+                    <span class="text-xs font-medium text-slate-300 truncate">Ultraviolet</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="flex flex-col gap-3.5 pt-1 border-t border-white/10">
+            <!-- Warp Speed -->
+            <div class="flex flex-col gap-1">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300">Warp Velocity</span>
+                    <span id="warpVal" class="font-mono-tech text-cyan-400">1.2x</span>
+                </div>
+                <input type="range" id="warpSlider" min="0.2" max="3.5" step="0.1" value="1.2">
+            </div>
+
+            <!-- Bass Reactivity -->
+            <div class="flex flex-col gap-1">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300">Bass Displacement</span>
+                    <span id="bassVal" class="font-mono-tech text-cyan-400">1.5x</span>
+                </div>
+                <input type="range" id="bassSlider" min="0.2" max="3.0" step="0.1" value="1.5">
+            </div>
+
+            <!-- Bloom / Chromatic Glow -->
+            <div class="flex flex-col gap-1">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300">Hologram Bloom</span>
+                    <span id="bloomVal" class="font-mono-tech text-cyan-400">85%</span>
+                </div>
+                <input type="range" id="bloomSlider" min="0" max="100" step="5" value="85">
+            </div>
+        </div>
+
+        <!-- Reset Camera Button -->
+        <button id="resetCamBtn" class="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-cyber tracking-wider text-slate-300 hover:text-white transition-all">
+            RECENTER 3D CAMERA
+        </button>
+    </aside>
+
+    <!-- Non-blocking HUD Toast Notification -->
+    <div id="hudToast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full hud-panel border-cyan-400/40 text-xs font-cyber tracking-wider text-cyan-200 opacity-0 pointer-events-none transition-opacity duration-300 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+        <span id="hudToastText">EMP SHOCKWAVE DETONATED</span>
+    </div>
+
+    <script>
+        /**
+         * AETHER // CHRONO-SYNTH 3D
+         * Self-contained 3D Software Projection Engine + Procedural Web Audio Synth & FFT Analyzer
+         */
+        (() => {
+            // =========================================================================
+            // 1. CANVAS & THEME CONFIGURATION
+            // =========================================================================
+            const canvas = document.getElementById('voidCanvas');
+            const ctx = canvas.getContext('2d', { alpha: false });
+
+            const specCanvas = document.getElementById('spectrumCanvas');
+            const specCtx = specCanvas.getContext('2d');
+
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            const THEMES = {
+                synthwave: {
+                    name: 'Synthwave',
+                    bg: '#04020c',
+                    horizon: '#18062e',
+                    primary: '#00f5d4',   // Electric Cyan
+                    secondary: '#ff007f', // Neon Magenta
+                    tertiary: '#7b2cbf',  // Deep Violet
+                    grid: 'rgba(255, 0, 127, 0.35)'
+                },
+                matrix: {
+                    name: 'Matrix Emerald',
+                    bg: '#010804',
+                    horizon: '#042412',
+                    primary: '#00ff66',   // Phosphor Green
+                    secondary: '#a3ff12', // Cyber Lime
+                    tertiary: '#059669',  // Emerald
+                    grid: 'rgba(0, 255, 102, 0.3)'
+                },
+                solaris: {
+                    name: 'Solaris Gold',
+                    bg: '#0a0302',
+                    horizon: '#290b04',
+                    primary: '#ffbe0b',   // Solar Gold
+                    secondary: '#fb5607', // Blaze Orange
+                    tertiary: '#ff0054',  // Crimson
+                    grid: 'rgba(251, 86, 7, 0.35)'
+                },
+                ultraviolet: {
+                    name: 'Ultraviolet',
+                    bg: '#03020d',
+                    horizon: '#130938',
+                    primary: '#38bdf8',   // Electric Sky
+                    secondary: '#a855f7', // Ultraviolet
+                    tertiary: '#ec4899',  // Pink Plasma
+                    grid: 'rgba(168, 85, 247, 0.35)'
+                }
+            };
+
+            const state = {
+                themeKey: 'synthwave',
+                geometry: 'icosahedron', // 'icosahedron' | 'torus' | 'helix' | 'singularity'
+                warpSpeed: 1.2,
+                bassReactivity: 1.5,
+                bloomIntensity: 0.85,
+                
+                // 3D Camera Orbit & Zoom State
+                camRotX: 0.24,
+                camRotY: 0.0,
+                targetRotX: 0.24,
+                targetRotY: 0.0,
+                camZoom: 1.0,
+                targetZoom: 1.0,
+                isDragging: false,
+                dragStartX: 0,
+                dragStartY: 0,
+                dragMoved: false,
+
+                // Audio & Procedural Clock State
+                synthActive: false,
+                micActive: false,
+                bassEnergy: 0,
+                midEnergy: 0,
+                highEnergy: 0,
+                spectrumData: new Uint8Array(64),
+
+                // Simulation Timers & Shockwaves
+                gridScrollZ: 0,
+                corePhase: 0,
+                empWaves: [] // { radius, strength, age }
+            };
+
+            // =========================================================================
+            // 2. PROCEDURAL WEB AUDIO SYNTH & MICROPHONE ANALYZER ENGINE
+            // =========================================================================
+            class ChronoAudioEngine {
+                constructor() {
+                    this.ctx = null;
+                    this.analyser = null;
+                    this.masterGain = null;
+                    this.synthTimer = null;
+                    this.step = 0;
+                    this.micStream = null;
+                    this.micSource = null;
+
+                    // Dark Cyberpunk Phrygian / Minor Arp Frequencies (Hz)
+                    this.bassNotes = [55.00, 55.00, 65.41, 58.27, 49.00, 49.00, 73.42, 65.41]; // A1, C2, Bb1, G1, D2
+                    this.arpScale = [220.00, 233.08, 277.18, 329.63, 349.23, 440.00, 466.16, 554.37, 659.25];
+                }
+
+                initContext() {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        this.ctx = new AudioCtx();
+                        this.analyser = this.ctx.createAnalyser();
+                        this.analyser.fftSize = 256;
+                        this.analyser.smoothingTimeConstant = 0.82;
+                        state.spectrumData = new Uint8Array(this.analyser.frequencyBinCount);
+
+                        this.masterGain = this.ctx.createGain();
+                        this.masterGain.gain.value = 0.38;
+                        this.masterGain.connect(this.analyser);
+                        this.analyser.connect(this.ctx.destination);
+                    }
+                    if (this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                }
+
+                startSynth() {
+                    this.initContext();
+                    if (this.synthTimer) return;
+
+                    // 124 BPM sixteenth-note sequencer (~121ms per step)
+                    const stepMs = 122;
+                    this.step = 0;
+                    this.triggerStep();
+                    this.synthTimer = setInterval(() => this.triggerStep(), stepMs);
+                }
+
+                stopSynth() {
+                    if (this.synthTimer) {
+                        clearInterval(this.synthTimer);
+                        this.synthTimer = null;
+                    }
+                }
+
+                triggerStep() {
+                    if (!this.ctx || !state.synthActive) return;
+                    const now = this.ctx.currentTime;
+                    const s = this.step % 16;
+
+                    // 1. Punchy Cyberpunk Kick on beats 0, 4, 8, 12
+                    if (s % 4 === 0) {
+                        this.playKick(now);
+                    }
+
+                    // 2. Driving Rolling Synth Bassline (offbeats & pulse)
+                    if (s % 2 === 0 || s === 15) {
+                        const bassFreq = this.bassNotes[Math.floor(this.step / 4) % this.bassNotes.length];
+                        this.playBass(now, bassFreq, s % 4 === 2 ? 0.22 : 0.14);
+                    }
+
+                    // 3. Hypnotic Cyberpunk Arpeggiator
+                    const arpIdx = (this.step * 3 + (s % 5)) % this.arpScale.length;
+                    const arpFreq = this.arpScale[arpIdx] * (s % 8 === 7 ? 2 : 1);
+                    this.playArp(now, arpFreq);
+
+                    // 4. Crisp Hi-Hat on off-beats
+                    if (s % 2 === 1) {
+                        this.playHiHat(now, s % 4 === 3 ? 0.08 : 0.035);
+                    }
+
+                    this.step++;
+                }
+
+                playKick(time) {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(145, time);
+                    osc.frequency.exponentialRampToValueAtTime(36, time + 0.14);
+
+                    gain.gain.setValueAtTime(0.85, time);
+                    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.24);
+
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(time);
+                    osc.stop(time + 0.25);
+                }
+
+                playBass(time, freq, duration) {
+                    const osc = this.ctx.createOscillator();
+                    const filter = this.ctx.createBiquadFilter();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, time);
+
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(520, time);
+                    filter.frequency.exponentialRampToValueAtTime(130, time + duration);
+                    filter.Q.value = 5;
+
+                    gain.gain.setValueAtTime(0.36, time);
+                    gain.gain.exponentialRampToValueAtTime(0.001, time + duration + 0.04);
+
+                    osc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.masterGain);
+
+                    osc.start(time);
+                    osc.stop(time + duration + 0.05);
+                }
+
+                playArp(time, freq) {
+                    const osc = this.ctx.createOscillator();
+                    const filter = this.ctx.createBiquadFilter();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, time);
+
+                    filter.type = 'bandpass';
+                    filter.frequency.setValueAtTime(freq * 2, time);
+                    filter.Q.value = 3;
+
+                    gain.gain.setValueAtTime(0.14, time);
+                    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.16);
+
+                    osc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.masterGain);
+
+                    osc.start(time);
+                    osc.stop(time + 0.17);
+                }
+
+                playHiHat(time, volume) {
+                    const bufferSize = this.ctx.sampleRate * 0.04;
+                    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = Math.random() * 2 - 1;
+                    }
+
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = buffer;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'highpass';
+                    filter.frequency.value = 7500;
+
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(volume, time);
+                    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.masterGain);
+                    noise.start(time);
+                }
+
+                playEmpSound() {
+                    if (!this.ctx || (!state.synthActive && !state.micActive)) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(28, now + 0.55);
+
+                    gain.gain.setValueAtTime(0.45, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                }
+
+                async toggleMic() {
+                    if (state.micActive) {
+                        if (this.micStream) {
+                            this.micStream.getTracks().forEach(t => t.stop());
+                            this.micStream = null;
+                        }
+                        if (this.micSource) {
+                            this.micSource.disconnect();
+                            this.micSource = null;
+                        }
+                        state.micActive = false;
+                        return false;
+                    } else {
+                        try {
+                            this.initContext();
+                            this.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                            this.micSource = this.ctx.createMediaStreamSource(this.micStream);
+                            // Connect mic to analyser ONLY (not destination) to prevent feedback loop
+                            this.micSource.connect(this.analyser);
+                            state.micActive = true;
+                            return true;
+                        } catch (err) {
+                            showToast('MIC ACCESS DENIED OR UNAVAILABLE');
+                            state.micActive = false;
+                            return false;
+                        }
+                    }
+                }
+
+                sampleFrequencies(timeSec) {
+                    if ((state.synthActive || state.micActive) && this.analyser) {
+                        this.analyser.getByteFrequencyData(state.spectrumData);
+                        
+                        // Compute normalized Bass (bins 0-7), Mids (bins 8-31), Highs (bins 32-63)
+                        let bassSum = 0, midSum = 0, highSum = 0;
+                        for (let i = 0; i < 8; i++) bassSum += state.spectrumData[i];
+                        for (let i = 8; i < 32; i++) midSum += state.spectrumData[i];
+                        for (let i = 32; i < 64; i++) highSum += state.spectrumData[i];
+
+                        state.bassEnergy = (bassSum / (8 * 255));
+                        state.midEnergy = (midSum / (24 * 255));
+                        state.highEnergy = (highSum / (32 * 255));
+                    } else {
+                        // Internal Procedural LFO Beat Clock when Audio is Muted
+                        const beatPhase = (timeSec * 2.066) % 1; // ~124 BPM pulse
+                        const kickPulse = Math.pow(Math.max(0, 1 - beatPhase * 2.4), 2.5);
+                        state.bassEnergy = 0.18 + kickPulse * 0.72;
+                        state.midEnergy = 0.25 + Math.sin(timeSec * 3.1) * 0.15 + kickPulse * 0.25;
+                        state.highEnergy = 0.2 + Math.cos(timeSec * 6.2) * 0.15;
+
+                        // Synthesize smooth spectrum bars for the mini visualizer
+                        for (let i = 0; i < 64; i++) {
+                            const norm = i / 64;
+                            const wave = Math.sin(timeSec * 5 + i * 0.35) * 0.5 + 0.5;
+                            const val = (1 - norm * 0.65) * (state.bassEnergy * 180 + wave * 65);
+                            state.spectrumData[i] = Math.min(255, Math.max(10, val));
+                        }
+                    }
+                }
+            }
+
+            const audioEngine = new ChronoAudioEngine();
+
+            // =========================================================================
+            // 3. 3D GEOMETRY GENERATORS & PERSPECTIVE PROJECTION ENGINE
+            // =========================================================================
+            const FOV = 520;
+            const CAMERA_Z = 420;
+
+            // Project 3D point (x, y, z) to 2D screen coordinates with camera orbit
+            function project3D(x, y, z) {
+                // Rotate around Y axis (yaw)
+                const cosY = Math.cos(state.camRotY);
+                const sinY = Math.sin(state.camRotY);
+                const x1 = x * cosY - z * sinY;
+                const z1 = z * cosY + x * sinY;
+
+                // Rotate around X axis (pitch)
+                const cosX = Math.cos(state.camRotX);
+                const sinX = Math.sin(state.camRotX);
+                const y2 = y * cosX - z1 * sinX;
+                const z2 = z1 * cosX + y * sinX;
+
+                const zDepth = (z2 + CAMERA_Z) / state.camZoom;
+                if (zDepth <= 15) return null; // Behind camera near plane
+
+                const scale = FOV / zDepth;
+                return {
+                    x: width * 0.5 + x1 * scale,
+                    y: height * 0.5 + y2 * scale,
+                    scale: scale,
+                    z: zDepth
+                };
+            }
+
+            // Build Procedural 3D Core Vertices & Edges for each Topology Mode
+            function buildCoreGeometry(type) {
+                const vertices = [];
+                const edges = [];
+
+                if (type === 'icosahedron') {
+                    // Subdivided Geodesic Icosahedron
+                    const t = (1 + Math.sqrt(5)) / 2;
+                    const rawVerts = [
+                        [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
+                        [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
+                        [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]
+                    ];
+                    const r = 95;
+                    rawVerts.forEach(v => {
+                        const len = Math.hypot(v[0], v[1], v[2]);
+                        vertices.push({ bx: (v[0] / len) * r, by: (v[1] / len) * r, bz: (v[2] / len) * r });
+                    });
+
+                    // Connect nearest neighbors for icosahedron wireframe
+                    for (let i = 0; i < vertices.length; i++) {
+                        for (let j = i + 1; j < vertices.length; j++) {
+                            const d = Math.hypot(
+                                vertices[i].bx - vertices[j].bx,
+                                vertices[i].by - vertices[j].by,
+                                vertices[i].bz - vertices[j].bz
+                            );
+                            if (d < r * 1.15) edges.push([i, j]);
+                        }
+                    }
+
+                    // Inner counter-rotating octahedron core
+                    const innerOffset = vertices.length;
+                    const ir = 48;
+                    const innerVerts = [[ir,0,0],[-ir,0,0],[0,ir,0],[0,-ir,0],[0,0,ir],[0,0,-ir]];
+                    innerVerts.forEach(v => vertices.push({ bx: v[0], by: v[1], bz: v[2], inner: true }));
+                    for (let i = 0; i < 6; i++) {
+                        for (let j = i + 1; j < 6; j++) {
+                            const d = Math.hypot(
+                                innerVerts[i][0] - innerVerts[j][0],
+                                innerVerts[i][1] - innerVerts[j][1],
+                                innerVerts[i][2] - innerVerts[j][2]
+                            );
+                            if (d < ir * 1.5) edges.push([innerOffset + i, innerOffset + j]);
+                        }
+                    }
+
+                } else if (type === 'torus') {
+                    // Quantum Torus Knot Ring
+                    const rings = 22;
+                    const segs = 12;
+                    const R = 82;
+                    const r = 32;
+                    for (let i = 0; i < rings; i++) {
+                        const u = (i / rings) * Math.PI * 2;
+                        for (let j = 0; j < segs; j++) {
+                            const v = (j / segs) * Math.PI * 2;
+                            const x = (R + r * Math.cos(v)) * Math.cos(u);
+                            const y = (R + r * Math.cos(v)) * Math.sin(u);
+                            const z = r * Math.sin(v);
+                            vertices.push({ bx: x, by: y, bz: z });
+
+                            const curr = i * segs + j;
+                            const nextRing = ((i + 1) % rings) * segs + j;
+                            const nextSeg = i * segs + ((j + 1) % segs);
+                            edges.push([curr, nextRing]);
+                            edges.push([curr, nextSeg]);
+                        }
+                    }
+
+                } else if (type === 'helix') {
+                    // Double DNA Vortex Helix
+                    const pairs = 28;
+                    const heightSpan = 210;
+                    const radius = 58;
+                    for (let i = 0; i < pairs; i++) {
+                        const pct = i / (pairs - 1);
+                        const y = (pct - 0.5) * heightSpan;
+                        const angle = pct * Math.PI * 4.5;
+
+                        const x1 = Math.cos(angle) * radius;
+                        const z1 = Math.sin(angle) * radius;
+                        const x2 = Math.cos(angle + Math.PI) * radius;
+                        const z2 = Math.sin(angle + Math.PI) * radius;
+
+                        const idx1 = vertices.length;
+                        vertices.push({ bx: x1, by: y, bz: z1 });
+                        const idx2 = vertices.length;
+                        vertices.push({ bx: x2, by: y, bz: z2 });
+
+                        // Rung connection
+                        edges.push([idx1, idx2]);
+                        if (i > 0) {
+                            edges.push([idx1 - 2, idx1]);
+                            edges.push([idx2 - 2, idx2]);
+                        }
+                    }
+
+                } else if (type === 'singularity') {
+                    // Gyroscopic Dyson Sphere + Event Horizon Rings
+                    const ringCount = 4;
+                    const ptsPerRing = 28;
+                    for (let rIdx = 0; rIdx < ringCount; rIdx++) {
+                        const rad = 52 + rIdx * 18;
+                        const tilt = (rIdx / ringCount) * Math.PI;
+                        const startIdx = vertices.length;
+                        for (let p = 0; p < ptsPerRing; p++) {
+                            const a = (p / ptsPerRing) * Math.PI * 2;
+                            const rx = Math.cos(a) * rad;
+                            const ry = Math.sin(a) * rad * Math.cos(tilt);
+                            const rz = Math.sin(a) * rad * Math.sin(tilt);
+                            vertices.push({ bx: rx, by: ry, bz: rz, ring: rIdx });
+                            edges.push([startIdx + p, startIdx + ((p + 1) % ptsPerRing)]);
+                        }
+                    }
+                }
+
+                return { vertices, edges };
+            }
+
+            let coreMesh = buildCoreGeometry(state.geometry);
+
+            // Floating Ambient Cyber Particles in 3D Void
+            const VOID_PARTICLE_COUNT = 180;
+            const voidParticles = Array.from({ length: VOID_PARTICLE_COUNT }, () => ({
+                x: (Math.random() - 0.5) * 900,
+                y: (Math.random() - 0.5) * 550,
+                z: Math.random() * 900 - 300,
+                size: Math.random() * 2.2 + 0.8,
+                isSecondary: Math.random() > 0.5
+            }));
+
+            // =========================================================================
+            // 4. RENDERING PIPELINE (60FPS)
+            // =========================================================================
+            function resizeCanvas() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                canvas.width = width * dpr;
+                canvas.height = height * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                // Resize mini spectrum canvas
+                const specRect = specCanvas.getBoundingClientRect();
+                if (specRect.width > 0) {
+                    specCanvas.width = specRect.width * dpr;
+                    specCanvas.height = specRect.height * dpr;
+                    specCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+            }
+
+            // Draw Mini Frequency Spectrum Analyzer inside HUD
+            function drawSpectrumHUD(theme) {
+                const w = specCanvas.clientWidth;
+                const h = specCanvas.clientHeight;
+                if (!w || !h) return;
+
+                specCtx.clearRect(0, 0, w, h);
+                const bars = 32;
+                const barWidth = (w / bars) - 2;
+
+                for (let i = 0; i < bars; i++) {
+                    const val = state.spectrumData[i * 2] || 0;
+                    const barHeight = Math.max(3, (val / 255) * (h - 4));
+                    const x = i * (barWidth + 2);
+                    const y = h - barHeight;
+
+                    specCtx.fillStyle = i < 8 ? theme.secondary : theme.primary;
+                    specCtx.fillRect(x, y, barWidth, barHeight);
+                }
+            }
+
+            // Draw Synthwave Perspective Terrain Grid (Floor & Ceiling)
+            function drawCyberTerrain(theme, timeSec) {
+                const cols = 22;
+                const rows = 20;
+                const spacingX = 75;
+                const spacingZ = 65;
+                const floorY = 175;
+                const ceilingY = -210;
+
+                const scrollOffset = state.gridScrollZ % spacingZ;
+                const bassAmp = state.bassEnergy * state.bassReactivity * 55;
+
+                // Helper to compute terrain height displacement + EMP shockwave ripple
+                const getTerrainY = (gx, gz, baseY, invert) => {
+                    const distFromCenter = Math.hypot(gx, gz - 120);
+                    const valleyFactor = Math.min(1, Math.max(0.15, (Math.abs(gx) - 80) / 380));
+                    const wave = Math.sin(gx * 0.015 + timeSec * 2.2) * Math.cos(gz * 0.015 - timeSec * 1.8);
+                    let disp = wave * bassAmp * valleyFactor;
+
+                    // Add EMP shockwave ripples across grid
+                    for (let k = 0; k < state.empWaves.length; k++) {
+                        const emp = state.empWaves[k];
+                        const ringDist = Math.abs(distFromCenter - emp.radius);
+                        if (ringDist < 90) {
+                            const ripple = Math.cos((ringDist / 90) * Math.PI * 0.5) * emp.strength * 42;
+                            disp -= ripple;
+                        }
+                    }
+
+                    return baseY + (invert ? -disp : disp);
+                };
+
+                ctx.lineWidth = 1;
+
+                // Render Floor Grid
+                for (let r = 0; r < rows - 1; r++) {
+                    const z1 = r * spacingZ - 260 - scrollOffset;
+                    const z2 = (r + 1) * spacingZ - 260 - scrollOffset;
+                    const depthFade = Math.max(0, 1 - (r / rows));
+                    if (depthFade <= 0.02) continue;
+
+                    ctx.strokeStyle = theme.grid;
+                    ctx.globalAlpha = depthFade * 0.65;
+                    ctx.beginPath();
+
+                    for (let c = 0; c < cols; c++) {
+                        const gx = (c - cols / 2 + 0.5) * spacingX;
+                        const y1 = getTerrainY(gx, z1, floorY, false);
+                        const p1 = project3D(gx, y1, z1);
+                        if (!p1) continue;
+
+                        if (c === 0) ctx.moveTo(p1.x, p1.y);
+                        else ctx.lineTo(p1.x, p1.y);
+
+                        // Longitudinal lines
+                        const y2 = getTerrainY(gx, z2, floorY, false);
+                        const p2 = project3D(gx, y2, z2);
+                        if (p2) {
+                            ctx.moveTo(p1.x, p1.y);
+                            ctx.lineTo(p2.x, p2.y);
+                            ctx.moveTo(p1.x, p1.y);
+                        }
+                    }
+                    ctx.stroke();
+                }
+
+                // Subtle Ceiling Cyber-Grid
+                ctx.globalAlpha = 0.22;
+                ctx.strokeStyle = theme.primary;
+                ctx.beginPath();
+                for (let c = 0; c < cols; c += 2) {
+                    const gx = (c - cols / 2 + 0.5) * spacingX;
+                    const pStart = project3D(gx, ceilingY, -220);
+                    const pEnd = project3D(gx, ceilingY, 850);
+                    if (pStart && pEnd) {
+                        ctx.moveTo(pStart.x, pStart.y);
+                        ctx.lineTo(pEnd.x, pEnd.y);
+                    }
+                }
+                ctx.stroke();
+                ctx.globalAlpha = 1.0;
+            }
+
+            // Draw Retro-Futuristic Holographic Horizon Sun / Portal Ring
+            function drawHorizonPortal(theme) {
+                const portalCenter = project3D(0, -25, 680);
+                if (!portalCenter) return;
+
+                const baseRadius = (135 + state.bassEnergy * state.bassReactivity * 38) * portalCenter.scale * 1.4;
+                if (baseRadius <= 5) return;
+
+                const grad = ctx.createLinearGradient(
+                    portalCenter.x, portalCenter.y - baseRadius,
+                    portalCenter.x, portalCenter.y + baseRadius
+                );
+                grad.addColorStop(0, theme.primary);
+                grad.addColorStop(0.5, theme.secondary);
+                grad.addColorStop(1, 'transparent');
+
+                ctx.save();
+                ctx.globalAlpha = 0.32 + state.bassEnergy * 0.25;
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(portalCenter.x, portalCenter.y, baseRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Horizontal cyber-cutout stripes across the holographic sun
+                ctx.fillStyle = theme.bg;
+                for (let i = 1; i <= 6; i++) {
+                    const stripeY = portalCenter.y + (i * baseRadius * 0.14);
+                    const stripeH = i * 1.6;
+                    ctx.fillRect(portalCenter.x - baseRadius, stripeY, baseRadius * 2, stripeH);
+                }
+                ctx.restore();
+            }
+
+            // Draw Central Audio-Reactive 3D Morphing Core
+            function drawChronoCore(theme, timeSec) {
+                const { vertices, edges } = coreMesh;
+                const spinY = state.corePhase * 0.85;
+                const spinX = state.corePhase * 0.45;
+
+                const cosY = Math.cos(spinY), sinY = Math.sin(spinY);
+                const cosX = Math.cos(spinX), sinX = Math.sin(spinX);
+
+                const bassBoost = 1 + state.bassEnergy * state.bassReactivity * 0.48;
+                const empExplosion = state.empWaves.reduce((acc, w) => acc + (w.age < 0.4 ? (0.4 - w.age) * 140 : 0), 0);
+
+                // Transform & project all vertices
+                const projected = vertices.map((v, idx) => {
+                    const dir = v.inner ? -1 : 1;
+                    const pulse = v.inner ? (1 + state.highEnergy * 0.4) : bassBoost;
+                    const shatter = v.inner ? 0 : empExplosion * (0.6 + (idx % 5) * 0.15);
+
+                    // Audio-reactive vertex harmonic ripple
+                    const harmonic = Math.sin(idx * 0.9 + timeSec * 6) * state.midEnergy * 14 * state.bassReactivity;
+                    const len = Math.hypot(v.bx, v.by, v.bz) || 1;
+                    const nx = v.bx / len;
+                    const ny = v.by / len;
+                    const nz = v.bz / len;
+
+                    let x = v.bx * pulse + nx * (harmonic + shatter);
+                    let y = v.by * pulse + ny * (harmonic + shatter);
+                    let z = v.bz * pulse + nz * (harmonic + shatter);
+
+                    // Local core self-rotation
+                    const rx1 = x * cosY - z * sinY * dir;
+                    const rz1 = z * cosY + x * sinY * dir;
+                    const ry2 = y * cosX - rz1 * sinX * dir;
+                    const rz2 = rz1 * cosX + y * sinX * dir;
+
+                    return project3D(rx1, ry2, rz2);
+                });
+
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+
+                if (state.bloomIntensity > 0) {
+                    ctx.shadowBlur = 18 * state.bloomIntensity;
+                    ctx.shadowColor = theme.primary;
+                }
+
+                // Draw Chromatic Aberration Ghost Pass when Bass Hits Hard
+                if (state.bassEnergy > 0.45 && state.bloomIntensity > 0.2) {
+                    const offset = (state.bassEnergy - 0.45) * 14 * state.bloomIntensity;
+                    ctx.strokeStyle = theme.secondary;
+                    ctx.globalAlpha = 0.45;
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    for (let i = 0; i < edges.length; i++) {
+                        const p1 = projected[edges[i][0]];
+                        const p2 = projected[edges[i][1]];
+                        if (p1 && p2) {
+                            ctx.moveTo(p1.x - offset, p1.y);
+                            ctx.lineTo(p2.x - offset, p2.y);
+                        }
+                    }
+                    ctx.stroke();
+                }
+
+                // Primary Neon Core Wireframe
+                ctx.strokeStyle = theme.primary;
+                ctx.globalAlpha = 0.9;
+                ctx.lineWidth = 1.6 + state.bassEnergy * 1.2;
+                ctx.beginPath();
+                for (let i = 0; i < edges.length; i++) {
+                    const p1 = projected[edges[i][0]];
+                    const p2 = projected[edges[i][1]];
+                    if (p1 && p2) {
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                    }
+                }
+                ctx.stroke();
+
+                // Glowing Vertex Nodes
+                ctx.fillStyle = '#ffffff';
+                for (let i = 0; i < projected.length; i++) {
+                    const p = projected[i];
+                    if (!p) continue;
+                    const nodeRadius = Math.max(1.2, (2.2 + state.highEnergy * 2.2) * p.scale);
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, nodeRadius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            // Draw Warp Speed Starfield & Floating Data Particles
+            function drawVoidParticles(theme, dt) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+
+                const speedZ = (260 + state.bassEnergy * 420) * state.warpSpeed * dt;
+
+                for (let i = 0; i < voidParticles.length; i++) {
+                    const pt = voidParticles[i];
+                    pt.z -= speedZ;
+                    if (pt.z < -260) {
+                        pt.z = 680;
+                        pt.x = (Math.random() - 0.5) * 900;
+                        pt.y = (Math.random() - 0.5) * 550;
+                    }
+
+                    const proj = project3D(pt.x, pt.y, pt.z);
+                    const tailProj = project3D(pt.x, pt.y, pt.z + 24 * state.warpSpeed);
+                    if (!proj || !tailProj) continue;
+
+                    const alpha = Math.min(1, Math.max(0.1, 1 - (proj.z / 950)));
+                    ctx.strokeStyle = pt.isSecondary ? theme.secondary : theme.primary;
+                    ctx.globalAlpha = alpha * 0.75;
+                    ctx.lineWidth = Math.max(1, pt.size * proj.scale);
+
+                    ctx.beginPath();
+                    ctx.moveTo(proj.x, proj.y);
+                    ctx.lineTo(tailProj.x, tailProj.y);
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            }
+
+            // =========================================================================
+            // 5. MAIN ANIMATION LOOP & TELEMETRY
+            // =========================================================================
+            let lastTime = performance.now();
+            let fpsFrames = 0;
+            let lastFpsTick = lastTime;
+
+            function animate(now) {
+                requestAnimationFrame(animate);
+
+                const dt = Math.min((now - lastTime) / 1000, 0.05);
+                lastTime = now;
+                const timeSec = now * 0.001;
+
+                // FPS Counter Update
+                fpsFrames++;
+                if (now - lastFpsTick >= 500) {
+                    const fps = Math.min(60, Math.round((fpsFrames * 1000) / (now - lastFpsTick)));
+                    document.getElementById('fpsReadout').textContent = `${fps} FPS`;
+                    fpsFrames = 0;
+                    lastFpsTick = now;
+                }
+
+                // Sample Audio or Procedural LFO Clock
+                audioEngine.sampleFrequencies(timeSec);
+                document.getElementById('bassDbReadout').textContent = `BASS: ${Math.round(state.bassEnergy * 100)}%`;
+
+                // Smooth Camera Damping + Gentle Auto-Drift when idle
+                if (!state.isDragging) {
+                    state.targetRotY += 0.14 * dt * state.warpSpeed;
+                }
+                state.camRotX += (state.targetRotX - state.camRotX) * 0.1;
+                state.camRotY += (state.targetRotY - state.camRotY) * 0.1;
+                state.camZoom += (state.targetZoom - state.camZoom) * 0.12;
+
+                // Advance Grid Scroll & Core Rotation
+                state.gridScrollZ += (180 + state.bassEnergy * 240) * state.warpSpeed * dt;
+                state.corePhase += (0.7 + state.midEnergy * 1.4) * dt;
+
+                // Update Active EMP Shockwaves
+                for (let i = state.empWaves.length - 1; i >= 0; i--) {
+                    const emp = state.empWaves[i];
+                    emp.age += dt;
+                    emp.radius += 560 * dt;
+                    emp.strength *= 0.96;
+                    if (emp.age > 1.6 || emp.strength < 0.03) {
+                        state.empWaves.splice(i, 1);
+                    }
+                }
+
+                const theme = THEMES[state.themeKey];
+
+                // Clear Backdrop with Radial Depth Gradient
+                const bgGrad = ctx.createRadialGradient(
+                    width * 0.5, height * 0.45, 20,
+                    width * 0.5, height * 0.5, Math.max(width, height) * 0.85
+                );
+                bgGrad.addColorStop(0, theme.horizon);
+                bgGrad.addColorStop(1, theme.bg);
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, width, height);
+
+                // Render 3D Scene Layers Back-to-Front
+                drawHorizonPortal(theme);
+                drawCyberTerrain(theme, timeSec);
+                drawVoidParticles(theme, dt);
+                drawChronoCore(theme, timeSec);
+
+                // Render Mini Spectrum Analyzer
+                drawSpectrumHUD(theme);
+            }
+
+            // =========================================================================
+            // 6. INTERACTIVE CONTROLS & EVENT LISTENERS
+            // =========================================================================
+            function triggerEmpPulse() {
+                state.empWaves.push({
+                    radius: 10,
+                    strength: 1.0,
+                    age: 0
+                });
+                audioEngine.playEmpSound();
+                showToast('EMP SHOCKWAVE DETONATED');
+            }
+
+            // Pointer Orbit & Tap-for-EMP
+            canvas.addEventListener('mousedown', (e) => {
+                state.isDragging = true;
+                state.dragMoved = false;
+                state.dragStartX = e.clientX;
+                state.dragStartY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!state.isDragging) return;
+                const dx = e.clientX - state.dragStartX;
+                const dy = e.clientY - state.dragStartY;
+                if (Math.hypot(dx, dy) > 5) state.dragMoved = true;
+
+                state.targetRotY += dx * 0.0065;
+                state.targetRotX = Math.max(-0.65, Math.min(0.85, state.targetRotX + dy * 0.005));
+                state.dragStartX = e.clientX;
+                state.dragStartY = e.clientY;
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (state.isDragging && !state.dragMoved) {
+                    triggerEmpPulse();
+                }
+                state.isDragging = false;
+            });
+
+            // Scroll Wheel 3D Zoom
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                state.targetZoom = Math.max(0.55, Math.min(2.1, state.targetZoom - e.deltaY * 0.0008));
+            }, { passive: false });
+
+            // Mobile Touch Orbit & Tap
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    state.isDragging = true;
+                    state.dragMoved = false;
+                    state.dragStartX = e.touches[0].clientX;
+                    state.dragStartY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (!state.isDragging || e.touches.length !== 1) return;
+                const dx = e.touches[0].clientX - state.dragStartX;
+                const dy = e.touches[0].clientY - state.dragStartY;
+                if (Math.hypot(dx, dy) > 6) state.dragMoved = true;
+
+                state.targetRotY += dx * 0.0075;
+                state.targetRotX = Math.max(-0.65, Math.min(0.85, state.targetRotX + dy * 0.006));
+                state.dragStartX = e.touches[0].clientX;
+                state.dragStartY = e.touches[0].clientY;
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', () => {
+                if (state.isDragging && !state.dragMoved) {
+                    triggerEmpPulse();
+                }
+                state.isDragging = false;
+            });
+
+            // Audio Toggle Buttons
+            const synthToggleBtn = document.getElementById('synthToggleBtn');
+            const synthLed = document.getElementById('synthLed');
+            const synthLabel = document.getElementById('synthLabel');
+
+            synthToggleBtn.addEventListener('click', () => {
+                state.synthActive = !state.synthActive;
+                if (state.synthActive) {
+                    audioEngine.startSynth();
+                    synthLed.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse';
+                    synthLabel.textContent = 'SYNTH AUDIO: ON';
+                    updateAudioSourceReadout();
+                    showToast('PROCEDURAL CYBER-SYNTH ENGAGED');
+                } else {
+                    audioEngine.stopSynth();
+                    synthLed.className = 'w-2 h-2 rounded-full bg-slate-500';
+                    synthLabel.textContent = 'SYNTH AUDIO: OFF';
+                    updateAudioSourceReadout();
+                    showToast('SYNTH AUDIO MUTED');
+                }
+            });
+
+            const micToggleBtn = document.getElementById('micToggleBtn');
+            const micLabel = document.getElementById('micLabel');
+            micToggleBtn.addEventListener('click', async () => {
+                const active = await audioEngine.toggleMic();
+                micLabel.textContent = active ? 'MIC: LIVE' : 'MIC: OFF';
+                micToggleBtn.classList.toggle('border-fuchsia-400', active);
+                micToggleBtn.classList.toggle('text-fuchsia-300', active);
+                updateAudioSourceReadout();
+                if (active) showToast('MICROPHONE FFT REACTIVITY ACTIVE');
+            });
+
+            function updateAudioSourceReadout() {
+                const el = document.getElementById('audioSourceReadout');
+                if (state.synthActive && state.micActive) el.textContent = 'SYNTH + LIVE MIC FFT';
+                else if (state.synthActive) el.textContent = 'WEB AUDIO SYNTH FFT';
+                else if (state.micActive) el.textContent = 'LIVE MICROPHONE FFT';
+                else el.textContent = 'INTERNAL LFO CLOCK';
+            }
+
+            document.getElementById('empQuickBtn').addEventListener('click', triggerEmpPulse);
+
+            // HUD Collapse / Expand
+            const hudPanel = document.getElementById('hudPanel');
+            document.getElementById('closeHudBtn').addEventListener('click', () => hudPanel.classList.add('hud-collapsed'));
+            document.getElementById('openHudBtn').addEventListener('click', () => hudPanel.classList.remove('hud-collapsed'));
+
+            // Core Topology Buttons
+            document.querySelectorAll('.geo-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.geo-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-cyan-500/20', 'text-cyan-200', 'border-cyan-400/50');
+                        b.classList.add('bg-white/5', 'text-slate-300', 'border-white/10');
+                    });
+                    btn.classList.add('active', 'bg-cyan-500/20', 'text-cyan-200', 'border-cyan-400/50');
+                    btn.classList.remove('bg-white/5', 'text-slate-300', 'border-white/10');
+
+                    state.geometry = btn.dataset.geo;
+                    coreMesh = buildCoreGeometry(state.geometry);
+                    showToast(`TOPOLOGY: ${btn.textContent.trim().toUpperCase()}`);
+                });
+            });
+
+            // Visual Theme Buttons
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.theme-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-white/10', 'border-cyan-400/50');
+                        b.classList.add('bg-white/5', 'border-white/10');
+                        b.querySelector('span:last-child').classList.replace('text-white', 'text-slate-300');
+                    });
+                    btn.classList.add('active', 'bg-white/10', 'border-cyan-400/50');
+                    btn.classList.remove('bg-white/5', 'border-white/10');
+                    btn.querySelector('span:last-child').classList.replace('text-slate-300', 'text-white');
+
+                    state.themeKey = btn.dataset.theme;
+                    const theme = THEMES[state.themeKey];
+                    document.body.style.setProperty('--accent-primary', theme.primary);
+                    document.body.style.setProperty('--accent-secondary', theme.secondary);
+                    document.getElementById('corePulseDot').style.backgroundColor = theme.primary;
+                    document.getElementById('corePulseDot').style.boxShadow = `0 0 14px ${theme.primary}`;
+                });
+            });
+
+            // Sliders
+            document.getElementById('warpSlider').addEventListener('input', (e) => {
+                state.warpSpeed = parseFloat(e.target.value);
+                document.getElementById('warpVal').textContent = `${state.warpSpeed.toFixed(1)}x`;
+            });
+
+            document.getElementById('bassSlider').addEventListener('input', (e) => {
+                state.bassReactivity = parseFloat(e.target.value);
+                document.getElementById('bassVal').textContent = `${state.bassReactivity.toFixed(1)}x`;
+            });
+
+            document.getElementById('bloomSlider').addEventListener('input', (e) => {
+                const pct = parseInt(e.target.value, 10);
+                state.bloomIntensity = pct / 100;
+                document.getElementById('bloomVal').textContent = `${pct}%`;
+            });
+
+            // Recenter Camera
+            document.getElementById('resetCamBtn').addEventListener('click', () => {
+                state.targetRotX = 0.24;
+                state.targetRotY = 0.0;
+                state.targetZoom = 1.0;
+                showToast('3D CAMERA RECENTERED');
+            });
+
+            // Toast Notification Helper
+            let toastTimer;
+            function showToast(msg) {
+                const toast = document.getElementById('hudToast');
+                document.getElementById('hudToastText').textContent = msg;
+                toast.classList.remove('opacity-0');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2000);
+            }
+
+            // Initialize
+            window.addEventListener('resize', resizeCanvas);
+            window.onload = () => {
+                resizeCanvas();
+                requestAnimationFrame(animate);
+            };
+        })();
+    </script>
+</body>
+</html>

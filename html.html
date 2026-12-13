@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cosmic Nebula & Gravity Simulator</title>
+    <!-- Tailwind CSS for sleek glassmorphism UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter & Space Grotesk Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Custom styles for range sliders, scrollbars, and animations */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #030308;
+            font-family: 'Inter', sans-serif;
+            touch-action: none; /* Prevent default mobile scrolling/zooming on canvas */
+        }
+
+        h1, h2, .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            cursor: crosshair;
+        }
+
+        /* Custom sleek range sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        input[type="range"]:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+            cursor: pointer;
+            transition: transform 0.15s ease, background 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #7dd3fc;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: none;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        /* Custom scrollbar for panel on small screens */
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+
+        /* Glassmorphism panel transition */
+        .glass-panel {
+            background: rgba(10, 12, 24, 0.68);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+        }
+
+        .panel-collapsed {
+            transform: translateX(calc(100% + 2rem));
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        @media (max-width: 640px) {
+            .panel-collapsed {
+                transform: translateY(calc(100% + 2rem));
+            }
+        }
+    </style>
+</head>
+<body class="relative text-slate-100 antialiased selection:bg-sky-500/30">
+
+    <!-- Main Full-Screen Simulation Canvas -->
+    <canvas id="nebulaCanvas"></canvas>
+
+    <!-- Top-Left Minimalist Header & Live Stats Badge -->
+    <div class="fixed top-4 left-4 sm:top-6 sm:left-6 z-20 pointer-events-none flex flex-col gap-2">
+        <div class="flex items-center gap-3">
+            <div class="w-3 h-3 rounded-full bg-sky-400 animate-pulse shadow-[0_0_12px_#38bdf8]"></div>
+            <h1 class="font-display text-lg sm:text-2xl font-bold tracking-wider uppercase bg-gradient-to-r from-white via-sky-200 to-indigo-300 bg-clip-text text-transparent drop-shadow">
+                Aether Nebula
+            </h1>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-400 max-w-xs sm:max-w-sm leading-relaxed hidden sm:block">
+            Drag anywhere to sculpt gravity fields. Double-click to trigger a cosmic supernova.
+        </p>
+        <!-- Telemetry Pill -->
+        <div class="inline-flex items-center gap-3 px-3 py-1.5 rounded-full bg-slate-900/60 backdrop-blur-md border border-white/10 text-[11px] font-mono text-slate-300 w-fit mt-1">
+            <span id="fpsCounter" class="text-emerald-400">60 FPS</span>
+            <span class="text-white/20">|</span>
+            <span id="activeParticlesStat">600 PARTICLES</span>
+            <span class="text-white/20">|</span>
+            <span id="wellCountStat">0 WELLS</span>
+        </div>
+    </div>
+
+    <!-- Floating Toggle Button when Control Panel is Collapsed -->
+    <button id="openPanelBtn" aria-label="Open Controls" class="fixed top-4 right-4 sm:top-6 sm:right-6 z-20 p-3 rounded-2xl glass-panel text-slate-200 hover:text-white hover:border-sky-400/50 transition-all duration-200 shadow-lg flex items-center gap-2 group">
+        <svg class="w-5 h-5 text-sky-400 group-hover:rotate-90 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+        </svg>
+        <span class="text-xs font-medium tracking-wide uppercase pr-1 hidden sm:inline">Controls</span>
+    </button>
+
+    <!-- Collapsible Glassmorphism Control Panel -->
+    <aside id="controlPanel" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:top-6 sm:bottom-auto sm:right-6 z-30 sm:w-80 max-h-[75vh] sm:max-h-[calc(100vh-3rem)] overflow-y-auto custom-scroll rounded-3xl glass-panel p-5 flex flex-col gap-5">
+        
+        <!-- Panel Header -->
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+                </svg>
+                <h2 class="font-display text-sm font-bold uppercase tracking-wider text-white">Simulation Matrix</h2>
+            </div>
+            <button id="closePanelBtn" aria-label="Collapse Controls" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Interaction Tool Mode (Attract / Repel / Pin Well) -->
+        <div class="flex flex-col gap-2">
+            <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Pointer Force Mode</span>
+            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-black/40 border border-white/5">
+                <button data-mode="attract" class="mode-btn active py-2 px-2 rounded-xl text-xs font-medium transition-all flex flex-col items-center gap-1 bg-sky-500/20 text-sky-300 border border-sky-400/30 shadow-sm">
+                    <span>Attract</span>
+                </button>
+                <button data-mode="repel" class="mode-btn py-2 px-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white transition-all flex flex-col items-center gap-1 border border-transparent">
+                    <span>Repel</span>
+                </button>
+                <button data-mode="pin" class="mode-btn py-2 px-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white transition-all flex flex-col items-center gap-1 border border-transparent">
+                    <span>Pin Well</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Color Palette Selector -->
+        <div class="flex flex-col gap-2">
+            <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Nebula Spectrum</span>
+            <div class="grid grid-cols-2 gap-2" id="paletteGrid">
+                <button data-palette="cyber" class="palette-btn active flex items-center gap-2.5 p-2 rounded-xl bg-white/10 border border-sky-400/50 text-left transition-all">
+                    <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-fuchsia-500 via-cyan-400 to-indigo-500 shrink-0 shadow"></span>
+                    <span class="text-xs font-medium text-white truncate">Cyber Neon</span>
+                </button>
+                <button data-palette="solar" class="palette-btn flex items-center gap-2.5 p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-left transition-all">
+                    <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-red-600 via-amber-500 to-yellow-200 shrink-0 shadow"></span>
+                    <span class="text-xs font-medium text-slate-300 truncate">Solar Flare</span>
+                </button>
+                <button data-palette="ocean" class="palette-btn flex items-center gap-2.5 p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-left transition-all">
+                    <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-blue-700 via-teal-400 to-emerald-200 shrink-0 shadow"></span>
+                    <span class="text-xs font-medium text-slate-300 truncate">Deep Ocean</span>
+                </button>
+                <button data-palette="aurora" class="palette-btn flex items-center gap-2.5 p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-left transition-all">
+                    <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-emerald-500 via-purple-500 to-pink-400 shrink-0 shadow"></span>
+                    <span class="text-xs font-medium text-slate-300 truncate">Aurora</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Sliders Section -->
+        <div class="flex flex-col gap-4">
+            <!-- Particle Count -->
+            <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300 font-medium">Particle Density</span>
+                    <span id="countVal" class="font-mono text-sky-400">600</span>
+                </div>
+                <input type="range" id="particleCountSlider" min="150" max="1600" step="50" value="600">
+            </div>
+
+            <!-- Velocity / Speed -->
+            <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300 font-medium">Cosmic Velocity</span>
+                    <span id="speedVal" class="font-mono text-sky-400">1.0x</span>
+                </div>
+                <input type="range" id="speedSlider" min="0.2" max="2.5" step="0.1" value="1.0">
+            </div>
+
+            <!-- Trail Length -->
+            <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300 font-medium">Nebula Trail Persistence</span>
+                    <span id="trailVal" class="font-mono text-sky-400">85%</span>
+                </div>
+                <input type="range" id="trailSlider" min="10" max="96" step="2" value="85">
+            </div>
+
+            <!-- Gravity Force Strength -->
+            <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300 font-medium">Gravity Well Mass</span>
+                    <span id="gravityVal" class="font-mono text-sky-400">1.2x</span>
+                </div>
+                <input type="range" id="gravitySlider" min="0.3" max="3.0" step="0.1" value="1.2">
+            </div>
+        </div>
+
+        <!-- Toggles & Special Effects -->
+        <div class="flex flex-col gap-2.5 pt-1 border-t border-white/10">
+            <!-- Constellation Mode Toggle -->
+            <label class="flex items-center justify-between cursor-pointer p-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors">
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                    <span class="text-xs font-medium text-slate-200">Constellation Web</span>
+                </div>
+                <div class="relative inline-flex items-center">
+                    <input type="checkbox" id="constellationToggle" class="sr-only peer">
+                    <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-500"></div>
+                </div>
+            </label>
+
+            <!-- Action Buttons Grid -->
+            <div class="grid grid-cols-2 gap-2 mt-1">
+                <button id="supernovaBtn" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-medium text-xs shadow-lg shadow-sky-500/25 active:scale-95 transition-all flex items-center justify-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
+                    </svg>
+                    <span>Supernova</span>
+                </button>
+                <button id="clearWellsBtn" class="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/30 border border-white/10 text-slate-200 font-medium text-xs active:scale-95 transition-all flex items-center justify-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                    </svg>
+                    <span>Clear Wells</span>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Toast Notification Banner (Replaces alert) -->
+    <div id="toastBanner" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full glass-panel text-xs font-medium text-sky-200 opacity-0 pointer-events-none transition-opacity duration-300 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+        <span id="toastText">Gravity Well Created</span>
+    </div>
+
+    <script>
+        /**
+         * Cosmic Particle Nebula & Gravity Simulator
+         * High-performance 60fps HTML5 Canvas Engine with Orbital Mechanics,
+         * Spatial Constellation Hashing, and Interactive Gravity Wells.
+         */
+        (() => {
+            // Canvas & Context Setup
+            const canvas = document.getElementById('nebulaCanvas');
+            const ctx = canvas.getContext('2d', { alpha: false });
+
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            // Color Palettes Configuration
+            const PALETTES = {
+                cyber: {
+                    name: 'Cyber Neon',
+                    bg: '#04040c',
+                    colors: ['#00f5d4', '#00bbf9', '#9b5de5', '#f15bb5', '#38bdf8'],
+                    lineColor: 'rgba(56, 189, 248, '
+                },
+                solar: {
+                    name: 'Solar Flare',
+                    bg: '#090302',
+                    colors: ['#ff4d00', '#ff9e00', '#ffd000', '#ff0055', '#fff3b0'],
+                    lineColor: 'rgba(255, 158, 0, '
+                },
+                ocean: {
+                    name: 'Deep Ocean',
+                    bg: '#020810',
+                    colors: ['#0077b6', '#00b4d8', '#48cae4', '#90e0ef', '#2ec4b6'],
+                    lineColor: 'rgba(72, 202, 228, '
+                },
+                aurora: {
+                    name: 'Aurora',
+                    bg: '#030908',
+                    colors: ['#10b981', '#34d399', '#8b5cf6', '#ec4899', '#6ee7b7'],
+                    lineColor: 'rgba(52, 211, 153, '
+                }
+            };
+
+            // Simulation State
+            const state = {
+                particleCount: 600,
+                speedMultiplier: 1.0,
+                trailPersistence: 0.85, // Higher = longer trails
+                gravityMultiplier: 1.2,
+                paletteKey: 'cyber',
+                pointerMode: 'attract', // 'attract', 'repel', 'pin'
+                constellationMode: false,
+                isPointerDown: false,
+                pointerX: width / 2,
+                pointerY: height / 2,
+                shockwaves: [],
+                pinnedWells: [],
+                backgroundStars: []
+            };
+
+            // Resize Handler with High-DPI Scaling
+            function resizeCanvas() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = width * dpr;
+                canvas.height = height * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                
+                // Clear background cleanly on resize
+                ctx.fillStyle = PALETTES[state.paletteKey].bg;
+                ctx.fillRect(0, 0, width, height);
+                generateBackgroundStars();
+            }
+
+            // Generate subtle static deep-space stars
+            function generateBackgroundStars() {
+                state.backgroundStars = [];
+                const starCount = Math.floor((width * height) / 14000);
+                for (let i = 0; i < starCount; i++) {
+                    state.backgroundStars.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        radius: Math.random() * 1.1 + 0.3,
+                        alpha: Math.random() * 0.5 + 0.15
+                    });
+                }
+            }
+
+            // Particle Class
+            class Particle {
+                constructor(x, y, vx, vy) {
+                    this.reset(x, y, vx, vy);
+                }
+
+                reset(x, y, vx, vy) {
+                    // Spawn in a graceful cosmic swirl around center if coords omitted
+                    if (x === undefined || y === undefined) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const dist = Math.pow(Math.random(), 0.65) * Math.min(width, height) * 0.45;
+                        this.x = width / 2 + Math.cos(angle) * dist;
+                        this.y = height / 2 + Math.sin(angle) * dist;
+                        
+                        // Tangential orbital velocity
+                        const orbitalSpeed = (0.6 + Math.random() * 1.2);
+                        this.vx = -Math.sin(angle) * orbitalSpeed + (Math.random() - 0.5) * 0.4;
+                        this.vy = Math.cos(angle) * orbitalSpeed + (Math.random() - 0.5) * 0.4;
+                    } else {
+                        this.x = x;
+                        this.y = y;
+                        this.vx = vx || 0;
+                        this.vy = vy || 0;
+                    }
+
+                    this.prevX = this.x;
+                    this.prevY = this.y;
+                    this.mass = 0.8 + Math.random() * 1.4;
+                    this.baseRadius = 1.1 + Math.random() * 1.6;
+                    this.colorIndex = Math.floor(Math.random() * 5);
+                }
+
+                update() {
+                    this.prevX = this.x;
+                    this.prevY = this.y;
+
+                    let ax = 0;
+                    let ay = 0;
+
+                    // 1. Subtle central galactic core pull so particles don't drift infinitely
+                    const centerX = width * 0.5;
+                    const centerY = height * 0.5;
+                    const dxCenter = centerX - this.x;
+                    const dyCenter = centerY - this.y;
+                    const distCenterSq = dxCenter * dxCenter + dyCenter * dyCenter + 2500;
+                    const distCenter = Math.sqrt(distCenterSq);
+                    const coreForce = 18 / distCenterSq;
+                    ax += (dxCenter / distCenter) * coreForce;
+                    ay += (dyCenter / distCenter) * coreForce;
+
+                    // 2. Interactive Pointer Gravity / Repulsion
+                    if (state.isPointerDown && state.pointerMode !== 'pin') {
+                        const dx = state.pointerX - this.x;
+                        const dy = state.pointerY - this.y;
+                        const distSq = dx * dx + dy * dy;
+                        const softenedDistSq = Math.max(distSq, 650); // Prevent singularity sling-shotting
+                        const dist = Math.sqrt(softenedDistSq);
+                        
+                        const direction = state.pointerMode === 'attract' ? 1 : -1.4;
+                        const strength = (1400 * state.gravityMultiplier * direction) / softenedDistSq;
+                        
+                        ax += (dx / dist) * strength;
+                        ay += (dy / dist) * strength;
+
+                        // Add slight vortex swirl when attracting
+                        if (state.pointerMode === 'attract' && dist < 350) {
+                            ax += (-dy / dist) * (strength * 0.28);
+                            ay += (dx / dist) * (strength * 0.28);
+                        }
+                    }
+
+                    // 3. Pinned Gravity Wells
+                    for (let i = 0; i < state.pinnedWells.length; i++) {
+                        const well = state.pinnedWells[i];
+                        const dx = well.x - this.x;
+                        const dy = well.y - this.y;
+                        const distSq = dx * dx + dy * dy;
+                        const softenedDistSq = Math.max(distSq, 750);
+                        const dist = Math.sqrt(softenedDistSq);
+                        const strength = (1150 * state.gravityMultiplier * well.polarity) / softenedDistSq;
+
+                        ax += (dx / dist) * strength;
+                        ay += (dy / dist) * strength;
+
+                        // Gentle orbital curl around pinned wells
+                        if (well.polarity > 0 && dist < 320) {
+                            ax += (-dy / dist) * (strength * 0.22);
+                            ay += (dx / dist) * (strength * 0.22);
+                        }
+                    }
+
+                    // Apply acceleration & damping
+                    this.vx = (this.vx + ax / this.mass) * 0.992;
+                    this.vy = (this.vy + ay / this.mass) * 0.992;
+
+                    // Speed cap for visual smoothness
+                    const speed = Math.hypot(this.vx, this.vy);
+                    const maxSpeed = 14;
+                    if (speed > maxSpeed) {
+                        this.vx = (this.vx / speed) * maxSpeed;
+                        this.vy = (this.vy / speed) * maxSpeed;
+                    }
+
+                    // Move particle
+                    this.x += this.vx * state.speedMultiplier;
+                    this.y += this.vy * state.speedMultiplier;
+
+                    // Soft boundary wrap-around with trail reset
+                    const margin = 40;
+                    if (this.x < -margin) {
+                        this.x = width + margin;
+                        this.prevX = this.x;
+                    } else if (this.x > width + margin) {
+                        this.x = -margin;
+                        this.prevX = this.x;
+                    }
+
+                    if (this.y < -margin) {
+                        this.y = height + margin;
+                        this.prevY = this.y;
+                    } else if (this.y > height + margin) {
+                        this.y = -margin;
+                        this.prevY = this.y;
+                    }
+                }
+
+                draw(palette) {
+                    const color = palette.colors[this.colorIndex];
+                    const speed = Math.hypot(this.vx, this.vy);
+                    
+                    ctx.beginPath();
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = Math.min(this.baseRadius + speed * 0.15, 3.6);
+                    ctx.lineCap = 'round';
+                    ctx.moveTo(this.prevX, this.prevY);
+                    ctx.lineTo(this.x, this.y);
+                    ctx.stroke();
+                }
+            }
+
+            // Particle Pool Management
+            let particles = [];
+            function syncParticleCount() {
+                const target = state.particleCount;
+                if (particles.length < target) {
+                    const needed = target - particles.length;
+                    for (let i = 0; i < needed; i++) {
+                        particles.push(new Particle());
+                    }
+                } else if (particles.length > target) {
+                    particles.length = target;
+                }
+                document.getElementById('activeParticlesStat').textContent = `${particles.length} PARTICLES`;
+            }
+
+            // Trigger Supernova Shockwave & Radial Burst
+            function triggerSupernova(originX = width / 2, originY = height / 2) {
+                state.shockwaves.push({
+                    x: originX,
+                    y: originY,
+                    radius: 8,
+                    maxRadius: Math.max(width, height) * 0.65,
+                    alpha: 0.95
+                });
+
+                for (let i = 0; i < particles.length; i++) {
+                    const p = particles[i];
+                    const dx = p.x - originX;
+                    const dy = p.y - originY;
+                    const dist = Math.hypot(dx, dy) + 1;
+                    
+                    if (dist < 480) {
+                        const impulse = ((480 - dist) / 480) * (9 + Math.random() * 7);
+                        p.vx += (dx / dist) * impulse;
+                        p.vy += (dy / dist) * impulse;
+                    } else {
+                        // Subtle cosmic ripple for distant particles
+                        const angle = Math.random() * Math.PI * 2;
+                        p.vx += Math.cos(angle) * 2.5;
+                        p.vy += Math.sin(angle) * 2.5;
+                    }
+                }
+                showToast('Supernova Shockwave Unleashed!');
+            }
+
+            // Draw Constellation Connections (Optimized distance check)
+            function drawConstellations(palette) {
+                const maxDist = 85;
+                const maxDistSq = maxDist * maxDist;
+                // Cap checked subset for guaranteed 60fps even at 1600 particles
+                const limit = Math.min(particles.length, 420);
+
+                ctx.lineWidth = 0.7;
+                for (let i = 0; i < limit; i++) {
+                    const p1 = particles[i];
+                    for (let j = i + 1; j < limit; j++) {
+                        const p2 = particles[j];
+                        const dx = p1.x - p2.x;
+                        if (Math.abs(dx) > maxDist) continue;
+                        const dy = p1.y - p2.y;
+                        if (Math.abs(dy) > maxDist) continue;
+
+                        const distSq = dx * dx + dy * dy;
+                        if (distSq < maxDistSq) {
+                            const alpha = (1 - distSq / maxDistSq) * 0.35;
+                            ctx.strokeStyle = `${palette.lineColor}${alpha.toFixed(3)})`;
+                            ctx.beginPath();
+                            ctx.moveTo(p1.x, p1.y);
+                            ctx.lineTo(p2.x, p2.y);
+                            ctx.stroke();
+                        }
+                    }
+                }
+            }
+
+            // Render Gravity Wells & Shockwaves
+            function drawFieldIndicators(time) {
+                // Active Pointer Gravity Aura
+                if (state.isPointerDown && state.pointerMode !== 'pin') {
+                    const isAttract = state.pointerMode === 'attract';
+                    const pulse = Math.sin(time * 0.008) * 6;
+                    const radius = 34 + pulse;
+
+                    const grad = ctx.createRadialGradient(
+                        state.pointerX, state.pointerY, 2,
+                        state.pointerX, state.pointerY, radius * 2.2
+                    );
+                    if (isAttract) {
+                        grad.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+                        grad.addColorStop(0.5, 'rgba(129, 140, 248, 0.15)');
+                        grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                    } else {
+                        grad.addColorStop(0, 'rgba(244, 63, 94, 0.45)');
+                        grad.addColorStop(0.5, 'rgba(251, 146, 60, 0.15)');
+                        grad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+                    }
+
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(state.pointerX, state.pointerY, radius * 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = isAttract ? 'rgba(125, 211, 252, 0.7)' : 'rgba(253, 164, 175, 0.7)';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.arc(state.pointerX, state.pointerY, radius * 0.55, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // Pinned Gravity Wells
+                for (let i = 0; i < state.pinnedWells.length; i++) {
+                    const well = state.pinnedWells[i];
+                    const pulse = Math.sin(time * 0.005 + i) * 4;
+                    
+                    const grad = ctx.createRadialGradient(well.x, well.y, 1, well.x, well.y, 46 + pulse);
+                    grad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+                    grad.addColorStop(0.25, 'rgba(56, 189, 248, 0.45)');
+                    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(well.x, well.y, 46 + pulse, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Orbit ring
+                    ctx.strokeStyle = 'rgba(186, 230, 253, 0.5)';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([4, 4]);
+                    ctx.beginPath();
+                    ctx.arc(well.x, well.y, 18 + pulse * 0.5, time * 0.002, time * 0.002 + Math.PI * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                // Supernova Shockwaves
+                for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+                    const sw = state.shockwaves[i];
+                    sw.radius += 16;
+                    sw.alpha *= 0.94;
+
+                    if (sw.alpha < 0.02 || sw.radius > sw.maxRadius) {
+                        state.shockwaves.splice(i, 1);
+                        continue;
+                    }
+
+                    ctx.strokeStyle = `rgba(186, 230, 253, ${sw.alpha.toFixed(3)})`;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+
+            // FPS Tracking
+            let lastFrameTime = performance.now();
+            let frameCount = 0;
+            let lastFpsUpdate = lastFrameTime;
+
+            // Main 60fps Animation Loop
+            function animate(now) {
+                requestAnimationFrame(animate);
+
+                // FPS calculation
+                frameCount++;
+                if (now - lastFpsUpdate >= 500) {
+                    const fps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
+                    const fpsEl = document.getElementById('fpsCounter');
+                    fpsEl.textContent = `${Math.min(fps, 60)} FPS`;
+                    fpsEl.className = fps >= 50 ? 'text-emerald-400' : (fps >= 30 ? 'text-amber-400' : 'text-rose-400');
+                    frameCount = 0;
+                    lastFpsUpdate = now;
+                }
+
+                const palette = PALETTES[state.paletteKey];
+
+                // Trail Fade Layer (Translucent fill creates smooth motion trails)
+                ctx.globalCompositeOperation = 'source-over';
+                const fadeAlpha = 1 - state.trailPersistence;
+                ctx.fillStyle = palette.bg;
+                ctx.globalAlpha = Math.max(fadeAlpha, 0.04);
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalAlpha = 1.0;
+
+                // Subtle deep-space background stars
+                for (let i = 0; i < state.backgroundStars.length; i++) {
+                    const star = state.backgroundStars[i];
+                    ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+                    ctx.fillRect(star.x, star.y, star.radius, star.radius);
+                }
+
+                // Additive blending for glowing cosmic luminescence
+                ctx.globalCompositeOperation = 'lighter';
+
+                // Update & draw particles
+                for (let i = 0; i < particles.length; i++) {
+                    particles[i].update();
+                    particles[i].draw(palette);
+                }
+
+                // Optional Constellation Network
+                if (state.constellationMode) {
+                    drawConstellations(palette);
+                }
+
+                // Draw Gravity Wells & Shockwaves
+                drawFieldIndicators(now);
+
+                ctx.globalCompositeOperation = 'source-over';
+            }
+
+            // --- Pointer & Touch Event Handlers ---
+            function updatePointerCoords(e) {
+                if (e.touches && e.touches.length > 0) {
+                    state.pointerX = e.touches[0].clientX;
+                    state.pointerY = e.touches[0].clientY;
+                } else {
+                    state.pointerX = e.clientX;
+                    state.pointerY = e.clientY;
+                }
+            }
+
+            canvas.addEventListener('mousedown', (e) => {
+                updatePointerCoords(e);
+                state.isPointerDown = true;
+
+                if (state.pointerMode === 'pin') {
+                    // Check if clicking near an existing well to remove it
+                    const existingIdx = state.pinnedWells.findIndex(w => Math.hypot(w.x - state.pointerX, w.y - state.pointerY) < 30);
+                    if (existingIdx !== -1) {
+                        state.pinnedWells.splice(existingIdx, 1);
+                        showToast('Gravity Well Removed');
+                    } else {
+                        if (state.pinnedWells.length >= 6) {
+                            state.pinnedWells.shift(); // Keep max 6 wells for balanced physics
+                        }
+                        state.pinnedWells.push({
+                            x: state.pointerX,
+                            y: state.pointerY,
+                            polarity: 1
+                        });
+                        showToast(`Pinned Gravity Well (${state.pinnedWells.length}/6)`);
+                    }
+                    updateWellStat();
+                }
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (state.isPointerDown) {
+                    updatePointerCoords(e);
+                }
+            });
+
+            window.addEventListener('mouseup', () => {
+                state.isPointerDown = false;
+            });
+
+            canvas.addEventListener('dblclick', (e) => {
+                updatePointerCoords(e);
+                triggerSupernova(state.pointerX, state.pointerY);
+            });
+
+            // Mobile Touch Support
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                updatePointerCoords(e);
+                state.isPointerDown = true;
+
+                if (state.pointerMode === 'pin') {
+                    const existingIdx = state.pinnedWells.findIndex(w => Math.hypot(w.x - state.pointerX, w.y - state.pointerY) < 36);
+                    if (existingIdx !== -1) {
+                        state.pinnedWells.splice(existingIdx, 1);
+                        showToast('Gravity Well Removed');
+                    } else {
+                        if (state.pinnedWells.length >= 6) state.pinnedWells.shift();
+                        state.pinnedWells.push({ x: state.pointerX, y: state.pointerY, polarity: 1 });
+                        showToast(`Pinned Gravity Well (${state.pinnedWells.length}/6)`);
+                    }
+                    updateWellStat();
+                }
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (state.isPointerDown) {
+                    updatePointerCoords(e);
+                }
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', () => {
+                state.isPointerDown = false;
+            });
+
+            // --- UI Controls Wiring ---
+            const controlPanel = document.getElementById('controlPanel');
+            const openPanelBtn = document.getElementById('openPanelBtn');
+            const closePanelBtn = document.getElementById('closePanelBtn');
+
+            closePanelBtn.addEventListener('click', () => {
+                controlPanel.classList.add('panel-collapsed');
+            });
+
+            openPanelBtn.addEventListener('click', () => {
+                controlPanel.classList.remove('panel-collapsed');
+            });
+
+            // Pointer Mode Buttons
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.mode-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-sky-500/20', 'text-sky-300', 'border-sky-400/30', 'shadow-sm');
+                        b.classList.add('text-slate-400', 'border-transparent');
+                    });
+                    btn.classList.add('active', 'bg-sky-500/20', 'text-sky-300', 'border-sky-400/30', 'shadow-sm');
+                    btn.classList.remove('text-slate-400', 'border-transparent');
+                    state.pointerMode = btn.dataset.mode;
+
+                    const modeLabels = {
+                        attract: 'Mode: Gravity Attractor',
+                        repel: 'Mode: Anti-Gravity Repulsor',
+                        pin: 'Mode: Tap Canvas to Pin Gravity Wells'
+                    };
+                    showToast(modeLabels[state.pointerMode]);
+                });
+            });
+
+            // Palette Buttons
+            document.querySelectorAll('.palette-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.palette-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-white/10', 'border-sky-400/50');
+                        b.classList.add('bg-white/5', 'border-white/5');
+                        b.querySelector('span:last-child').classList.replace('text-white', 'text-slate-300');
+                    });
+                    btn.classList.add('active', 'bg-white/10', 'border-sky-400/50');
+                    btn.classList.remove('bg-white/5', 'border-white/5');
+                    btn.querySelector('span:last-child').classList.replace('text-slate-300', 'text-white');
+                    
+                    state.paletteKey = btn.dataset.palette;
+                });
+            });
+
+            // Sliders
+            const countSlider = document.getElementById('particleCountSlider');
+            const countVal = document.getElementById('countVal');
+            countSlider.addEventListener('input', (e) => {
+                state.particleCount = parseInt(e.target.value, 10);
+                countVal.textContent = state.particleCount;
+                syncParticleCount();
+            });
+
+            const speedSlider = document.getElementById('speedSlider');
+            const speedVal = document.getElementById('speedVal');
+            speedSlider.addEventListener('input', (e) => {
+                state.speedMultiplier = parseFloat(e.target.value);
+                speedVal.textContent = `${state.speedMultiplier.toFixed(1)}x`;
+            });
+
+            const trailSlider = document.getElementById('trailSlider');
+            const trailVal = document.getElementById('trailVal');
+            trailSlider.addEventListener('input', (e) => {
+                const pct = parseInt(e.target.value, 10);
+                state.trailPersistence = pct / 100;
+                trailVal.textContent = `${pct}%`;
+            });
+
+            const gravitySlider = document.getElementById('gravitySlider');
+            const gravityVal = document.getElementById('gravityVal');
+            gravitySlider.addEventListener('input', (e) => {
+                state.gravityMultiplier = parseFloat(e.target.value);
+                gravityVal.textContent = `${state.gravityMultiplier.toFixed(1)}x`;
+            });
+
+            // Constellation Toggle
+            document.getElementById('constellationToggle').addEventListener('change', (e) => {
+                state.constellationMode = e.target.checked;
+                showToast(state.constellationMode ? 'Constellation Web Enabled' : 'Constellation Web Disabled');
+            });
+
+            // Action Buttons
+            document.getElementById('supernovaBtn').addEventListener('click', () => {
+                triggerSupernova(width / 2, height / 2);
+            });
+
+            document.getElementById('clearWellsBtn').addEventListener('click', () => {
+                state.pinnedWells = [];
+                updateWellStat();
+                showToast('All Pinned Gravity Wells Cleared');
+            });
+
+            function updateWellStat() {
+                document.getElementById('wellCountStat').textContent = `${state.pinnedWells.length} WELL${state.pinnedWells.length === 1 ? '' : 'S'}`;
+            }
+
+            // Custom Toast Helper
+            let toastTimeout;
+            function showToast(message) {
+                const toast = document.getElementById('toastBanner');
+                const toastText = document.getElementById('toastText');
+                toastText.textContent = message;
+                toast.classList.remove('opacity-0');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toast.classList.add('opacity-0');
+                }, 2200);
+            }
+
+            // Initialize Simulation on Load
+            window.addEventListener('resize', resizeCanvas);
+            window.onload = () => {
+                resizeCanvas();
+                syncParticleCount();
+                requestAnimationFrame(animate);
+            };
+        })();
+    </script>
+</body>
+</html>

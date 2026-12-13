@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOLARIS // 3D Solar System Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#02040a;color:#e2e8f0;font:13px/1.45 Inter,system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none;cursor:grab;user-select:none}
+canvas:active{cursor:grabbing}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:6px 11px;transition:background .15s,border-color .15s}
+button:hover{background:rgba(255,255,255,.12);border-color:rgba(56,189,248,.6)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+button.on{background:rgba(56,189,248,.22);border-color:#38bdf8}
+.glass{background:rgba(7,11,24,.8);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.11);border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+.mono{font-family:'JetBrains Mono',monospace}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif}
+.hidden{display:none!important}
+
+#top{position:fixed;top:14px;left:14px;z-index:20;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 370px);pointer-events:none}
+#top>*{pointer-events:auto}
+h1{font-size:21px;letter-spacing:.08em;background:linear-gradient(90deg,#fff,#bae6fd,#fde68a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row>button{background:rgba(7,11,24,.8)}
+.row>button.on{background:rgba(56,189,248,.22)}
+#timeBox{padding:10px 12px;width:290px}
+#dateOut{font-size:15px;color:#fde68a;font-weight:600}
+input[type=range]{width:100%;accent-color:#38bdf8}
+input[type=date],input[type=number],select{background:#0b1224;border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:5px 8px;color-scheme:dark}
+
+#panel{position:fixed;top:14px;right:14px;bottom:76px;width:340px;z-index:30;display:flex;flex-direction:column;overflow:hidden}
+#panelHead{display:flex;gap:10px;align-items:center;padding:14px 14px 10px}
+#dot{width:16px;height:16px;border-radius:50%;flex:none}
+#cls{font-size:10px;text-transform:uppercase;letter-spacing:.14em;color:#38bdf8}
+#name{font-size:21px}
+#closePanel{margin-left:auto}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:0 14px 10px;border-bottom:1px solid rgba(255,255,255,.1)}
+#tabs button{padding:5px 0}
+#body{overflow-y:auto;padding:12px 14px 16px;flex:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+.cell{background:rgba(255,255,255,.05);border-radius:12px;padding:8px 10px}
+.cell small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8}
+.cell b{font-weight:600;font-size:12px}
+.card{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:10px;margin-bottom:7px}
+.card h3{font-size:13px;color:#7dd3fc;margin-bottom:2px}
+.muted{color:#94a3b8;font-size:12px}
+.big{font-size:22px;color:#fde68a;font-weight:600}
+
+#dock{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:25;display:flex;gap:4px;padding:6px;max-width:96vw;overflow-x:auto;scrollbar-width:none}
+#dock button{flex:none;display:flex;gap:7px;align-items:center;background:transparent;border-color:transparent}
+#dock button.on{background:rgba(56,189,248,.22);border-color:#38bdf8}
+#dock i{width:9px;height:9px;border-radius:50%}
+#openPanel{position:fixed;top:14px;right:14px;z-index:20;background:rgba(7,11,24,.85)}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:60;padding:7px 16px;opacity:0;pointer-events:none;transition:opacity .25s;white-space:nowrap}
+#toast.show{opacity:1}
+#tip{position:fixed;z-index:50;padding:6px 10px;pointer-events:none;border-radius:10px;font-size:12px}
+#hud{position:fixed;left:14px;bottom:76px;z-index:26;padding:12px 14px;width:290px}
+#modal{position:fixed;inset:0;z-index:55;background:rgba(1,2,8,.75);display:flex;align-items:center;justify-content:center;padding:14px}
+#modalBox{width:min(720px,100%);max-height:88dvh;overflow:auto;padding:18px}
+#modalBox header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.opt{display:block;width:100%;text-align:left;margin-top:7px;padding:10px 12px}
+.opt.right{background:rgba(34,197,94,.25);border-color:#22c55e}
+.opt.wrong{background:rgba(239,68,68,.25);border-color:#ef4444}
+.bar{display:grid;grid-template-columns:84px 1fr;gap:8px;align-items:center;margin:6px 0}
+.bar div div{height:12px;border-radius:6px;min-width:3px}
+#tourBox{position:fixed;left:14px;bottom:76px;z-index:28;padding:14px;width:320px}
+
+@media(max-width:760px){
+  #top{max-width:calc(100vw - 20px);left:10px;top:10px;gap:6px}
+  h1{font-size:16px;padding-right:80px}
+  #top>.row{flex-wrap:nowrap;overflow-x:auto;width:calc(100vw - 20px);scrollbar-width:none}
+  #top>.row>button{flex:none}
+  #timeBox{width:100%;max-width:330px;padding:8px 10px}
+  #panel{top:auto;left:8px;right:8px;width:auto;height:48dvh;bottom:68px}
+  #openPanel{top:8px;right:10px}
+  #hud,#tourBox{left:8px;right:8px;width:auto;bottom:68px}
+}
+</style>
+</head>
+<body>
+<canvas id="space" aria-label="3D solar system. Drag to rotate, scroll or pinch to zoom, click a body to select it."></canvas>
+
+<div id="top">
+  <h1>SOLARIS // 3D EXPLORER</h1>
+  <div class="row">
+    <button id="playBtn">⏸ Pause</button>
+    <button id="homeBtn">🌌 Overview</button>
+    <button id="tourBtn">🚀 Tour</button>
+    <button id="quizBtn">🧠 Quiz</button>
+    <button id="compareBtn">⚖️ Compare</button>
+    <button id="lightBtn">💡 Light race</button>
+  </div>
+  <div class="row">
+    <button id="orbitsBtn" class="on">Orbits</button>
+    <button id="labelsBtn" class="on">Labels</button>
+    <button id="beltBtn" class="on">Belt</button>
+    <button id="cometBtn" class="on">Comet</button>
+  </div>
+  <div id="timeBox" class="glass">
+    <div class="row" style="justify-content:space-between">
+      <span id="dateOut" class="mono"></span>
+      <button id="todayBtn">Today</button>
+    </div>
+    <input type="range" id="speed" min="0" max="100" value="38" aria-label="Simulation speed">
+    <div class="row" style="justify-content:space-between">
+      <span id="speedOut" class="muted mono"></span>
+      <input type="date" id="dateIn" min="1900-01-01" max="2100-12-31" aria-label="Jump to date">
+    </div>
+  </div>
+</div>
+
+<button id="openPanel">ⓘ Info</button>
+<aside id="panel" class="glass">
+  <div id="panelHead">
+    <span id="dot"></span>
+    <div><div id="cls"></div><h2 id="name"></h2></div>
+    <button id="closePanel" aria-label="Close info panel">✕</button>
+  </div>
+  <div id="tabs">
+    <button data-tab="stats" class="on">Stats</button>
+    <button data-tab="facts">Facts</button>
+    <button data-tab="moons">Moons</button>
+    <button data-tab="you">You</button>
+  </div>
+  <div id="body"></div>
+</aside>
+
+<div id="hud" class="glass hidden"></div>
+<div id="tourBox" class="glass hidden"></div>
+<nav id="dock" class="glass" aria-label="Celestial bodies"></nav>
+<div id="toast" class="glass" role="status"></div>
+<div id="tip" class="glass hidden"></div>
+<div id="modal" class="hidden"><div id="modalBox" class="glass" role="dialog" aria-modal="true"></div></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const canvas=$('space'),ctx=canvas.getContext('2d',{alpha:false});
+const TAU=Math.PI*2,DAY=864e5,J2000=Date.UTC(2000,0,1,12),LIGHT_S=499.005;
+
+/* ---------- DATA ---------- */
+// moon: [name, visual radius, visual distance, diameter km, orbit days (negative = backwards), colour, fact]
+const B=[
+{id:'sun',name:'Sun',cls:'G-type main-sequence star',r:34,o:0,au:0,color:'#fbbf24',dia:1392700,temp:'5,500 °C surface',day:'~25 days (equator)',year:'~230M yrs round the galaxy',g:27.9,count:'8 planets',zoom:1,
+ about:'Holds about 99.86% of the Solar System\'s mass and powers almost all life on Earth.',
+ facts:[['A nuclear furnace','Its core is about 15 million °C and fuses roughly 600 million tonnes of hydrogen every second.'],['Losing weight','Around 4 million tonnes of mass turns into energy each second.'],['Middle-aged','It is about 4.6 billion years old, roughly halfway through its hydrogen-burning life.'],['Room for a million','About 1.3 million Earths would fit inside it by volume.'],['Hotter outside','The corona above the surface reaches over a million °C.'],['Touching the Sun','NASA\'s Parker Solar Probe passed about 6.1 million km from the surface in December 2024.']],moons:[]},
+{id:'mercury',name:'Mercury',cls:'Terrestrial planet',r:4.8,o:68,au:.39,P:87.969,L:252.25,inc:.12,color:'#a8a29e',dia:4879,temp:'-180 to 430 °C',day:'58.6 Earth days',g:.38,count:'0',zoom:3.8,
+ about:'The smallest planet and closest to the Sun, covered in craters.',
+ facts:[['A very long day','One sunrise to the next takes 176 Earth days, which is two Mercury years.'],['Mostly core','Its iron core spans about 85% of the planet\'s radius.'],['Ice near the Sun','Water ice survives in polar craters that never see sunlight.'],['Shrinking','As the core cools, the planet contracts and its crust wrinkles into long cliffs.'],['Visitors','Mariner 10 and MESSENGER studied it. BepiColombo, from Europe and Japan, launched in 2018.']],moons:[]},
+{id:'venus',name:'Venus',cls:'Terrestrial planet',r:7.6,o:98,au:.72,P:224.701,L:181.98,inc:.06,color:'#fde68a',atm:'rgba(253,224,71,.25)',dia:12104,temp:'~465 °C',day:'243 Earth days, backwards',g:.91,count:'0',zoom:3.2,
+ about:'Earth\'s near-twin in size, wrapped in thick clouds of sulfuric acid.',
+ facts:[['Hottest planet','A runaway greenhouse effect makes it hotter than Mercury.'],['Day beats year','It spins once in 243 days but orbits the Sun in 225.'],['Backwards','The Sun rises in the west on Venus.'],['Crushing air','Surface pressure is about 92 times Earth\'s.'],['Brief survivors','The Soviet Venera 13 lander lasted just over two hours on the surface in 1982.'],['Evening star','It is the brightest natural object in our night sky after the Moon.']],moons:[]},
+{id:'earth',name:'Earth',cls:'Ocean world',r:8.4,o:136,au:1,P:365.256,L:100.46,inc:0,color:'#2563eb',atm:'rgba(56,189,248,.38)',dia:12742,temp:'15 °C average',day:'23 h 56 min',g:1,count:'1',zoom:3.1,
+ about:'The only world known to host life, with oceans covering about 71% of its surface.',
+ facts:[['Magnetic shield','A field generated in the liquid outer core deflects much of the solar wind.'],['Speeding along','We orbit the Sun at about 30 km every second.'],['Densest planet','Earth averages 5.5 g per cubic cm, the highest of any planet.'],['Not quite round','It bulges at the equator by about 43 km across.'],['Kenya\'s bonus','On the equator, the spin carries you east at about 1,670 km/h.'],['Seasons','They come from the 23.4° tilt, not from distance to the Sun.']],
+ moons:[['Moon',2.2,17,3475,27.32,'#cbd5e1','Drifts about 3.8 cm farther from Earth every year. Twelve people have walked on it.']]},
+{id:'mars',name:'Mars',cls:'Terrestrial planet',r:6.2,o:176,au:1.52,P:686.98,L:355.45,inc:.032,color:'#ea580c',atm:'rgba(251,146,60,.22)',dia:6779,temp:'-65 °C average',day:'24 h 37 min',g:.38,count:'2',zoom:3.4,
+ about:'A cold desert world, reddened by iron oxide dust.',
+ facts:[['Giant volcano','Olympus Mons is about 22 km high, roughly 2.5 times Everest.'],['Grand canyon','Valles Marineris stretches more than 4,000 km.'],['Blue sunsets','Fine dust makes the sky around the setting Sun look blue.'],['Ancient water','Dry river valleys and deltas show water once flowed here.'],['Robot residents','Perseverance landed in February 2021 and is collecting rock samples.'],['Thin air','The atmosphere is under 1% as dense as Earth\'s.']],
+ moons:[['Phobos',1.3,11,22,.319,'#a8a29e','Orbits faster than Mars spins and is slowly spiralling inward.'],['Deimos',1.1,15,12,1.263,'#d6d3d1','So small you could walk off it with a hard jump-and-run.']]},
+{id:'ceres',name:'Ceres',cls:'Dwarf planet',r:3.2,o:212,au:2.77,P:1681.6,L:160,inc:.18,color:'#9ca3af',dia:940,temp:'about -105 °C',day:'9 h 4 min',g:.029,count:'0',zoom:4,dwarf:1,
+ about:'The largest object in the asteroid belt and the only dwarf planet in the inner Solar System.',
+ facts:[['First found','Giuseppe Piazzi discovered it on 1 January 1801.'],['Belt heavyweight','It holds about a third of the asteroid belt\'s mass.'],['Bright spots','The glints in Occator crater are salt deposits.'],['Visited','NASA\'s Dawn spacecraft orbited it from 2015.']],moons:[]},
+{id:'jupiter',name:'Jupiter',cls:'Gas giant',r:19.5,o:248,au:5.2,P:4332.59,L:34.4,inc:.022,color:'#d97706',bands:['#92400e','#f59e0b','#fef3c7','#b45309','#fde68a','#78350f'],spot:1,dia:139820,temp:'-110 °C cloud tops',day:'9 h 56 min',g:2.53,count:'115',zoom:2.2,
+ about:'The biggest planet, more than twice as massive as all the others combined.',
+ facts:[['Great Red Spot','A storm wider than Earth that has raged for well over a century.'],['Shortest day','It spins faster than any other planet, bulging at the equator.'],['Failed star? Not quite','It would need roughly 75 times more mass to fuse hydrogen.'],['Faint rings','Thin dusty rings were spotted by Voyager 1 in 1979.'],['Giant magnet','Its magnetic field is the strongest of any planet.'],['On the way','Europa Clipper (launched 2024) and ESA\'s JUICE are heading to its icy moons.']],
+ moons:[['Io',2,26,3643,1.769,'#facc15','The most volcanically active body known, with hundreds of volcanoes.'],['Europa',1.8,31,3122,3.551,'#e2e8f0','Likely hides a salty ocean with more water than all of Earth\'s.'],['Ganymede',2.5,37,5268,7.155,'#94a3b8','The largest moon in the Solar System, bigger than Mercury.'],['Callisto',2.3,44,4821,16.69,'#64748b','One of the most heavily cratered objects known.']]},
+{id:'saturn',name:'Saturn',cls:'Gas giant',r:16.2,o:325,au:9.57,P:10759.22,L:49.94,inc:.043,color:'#eab308',bands:['#ca8a04','#fef08a','#eab308','#a16207','#fde68a'],tilt:.47,
+ rings:[[21.5,26,'rgba(180,155,110,.35)'],[26.4,33.2,'rgba(245,222,165,.75)'],[34.4,39.5,'rgba(215,190,145,.55)']],dia:116460,temp:'-140 °C cloud tops',day:'~10.7 hours',g:1.07,count:'293',zoom:2.1,
+ about:'The ringed giant, with more known moons than any other planet.',
+ facts:[['Would float','Its average density is lower than water\'s.'],['Thin rings','Hundreds of thousands of km wide, yet mostly only tens of metres thick.'],['Cassini Division','The dark gap in the rings is about 4,800 km wide.'],['Hexagon storm','A six-sided jet stream circles the north pole.'],['Moon champion','128 new moons were announced in a single batch in March 2025.'],['Cassini','The probe orbited for 13 years before plunging into Saturn in 2017.']],
+ moons:[['Mimas',1.2,43,396,.942,'#cbd5e1','Its huge Herschel crater makes it look like a certain space station.'],['Enceladus',1.6,48,504,1.37,'#f8fafc','Sprays water-ice jets from a hidden ocean.'],['Titan',2.6,56,5150,15.95,'#f59e0b','Has a thick atmosphere, plus rivers and seas of liquid methane.'],['Iapetus',1.7,66,1469,79.3,'#a8a29e','Two-toned: one side is dark as coal, the other bright as snow.']]},
+{id:'uranus',name:'Uranus',cls:'Ice giant',r:11.4,o:395,au:19.17,P:30688.5,L:313.23,inc:.013,color:'#22d3ee',atm:'rgba(34,211,238,.28)',tilt:1.71,rings:[[15.5,18.2,'rgba(165,243,252,.3)']],dia:50724,temp:'about -195 °C',day:'17 h 14 min, backwards',g:.89,count:'29',zoom:2.5,
+ about:'A pale cyan ice giant that rolls around the Sun on its side.',
+ facts:[['Sideways','Its axis is tilted 98°, probably from an ancient giant collision.'],['Extreme seasons','Each pole gets about 42 years of sunlight, then 42 of darkness.'],['Coldest air','Its atmosphere has been measured at -224 °C, the planetary record.'],['First by telescope','William Herschel discovered it in 1781.'],['One visit','Only Voyager 2 has flown past, in 1986.'],['Newest moon','The James Webb Space Telescope spotted a tiny one, announced in 2025.']],
+ moons:[['Miranda',1.2,21,472,1.413,'#e2e8f0','Has a cliff, Verona Rupes, that may be 20 km high.'],['Ariel',1.6,25,1158,2.52,'#cbd5e1','Has the brightest surface of the major Uranian moons.'],['Titania',1.7,30,1577,8.71,'#cbd5e1','The largest moon of Uranus.'],['Oberon',1.7,35,1523,13.46,'#a8a29e','The outermost of the five major moons.']]},
+{id:'neptune',name:'Neptune',cls:'Ice giant',r:11,o:458,au:30.07,P:60182,L:304.88,inc:.031,color:'#3b82f6',atm:'rgba(59,130,246,.35)',dia:49244,temp:'about -200 °C',day:'16 h 6 min',g:1.14,count:'16',zoom:2.5,
+ about:'The farthest planet, deep blue and extremely windy.',
+ facts:[['Found by maths','Its position was predicted before it was seen in 1846.'],['Fastest winds','Gusts reach about 2,100 km/h.'],['One lap','It completed its first orbit since discovery in 2011.'],['Diamond rain?','Pressure deep inside may squeeze carbon into diamonds.'],['One visit','Voyager 2 flew past in 1989.']],
+ moons:[['Triton',2.1,22,2707,-5.877,'#93c5fd','Orbits backwards, so it was probably captured. It has icy geysers.']]},
+{id:'pluto',name:'Pluto',cls:'Dwarf planet',r:3.6,o:522,au:39.48,P:90560,L:238.93,inc:.29,color:'#d6b59a',dia:2377,temp:'about -230 °C',day:'6.4 Earth days',g:.063,count:'5',zoom:3.6,dwarf:1,
+ about:'A small icy world in the Kuiper Belt, reclassified as a dwarf planet in 2006.',
+ facts:[['Heart','A huge nitrogen-ice plain, Sputnik Planitia, forms part of its heart shape.'],['Discovery','Clyde Tombaugh found it in 1930.'],['Unfinished year','It will not complete an orbit since discovery until 2178.'],['Crossing paths','It is sometimes closer to the Sun than Neptune, yet they never collide.'],['Flyby','New Horizons passed in July 2015.']],
+ moons:[['Charon',2,12,1212,6.387,'#a8a29e','So large that it and Pluto orbit a point in the space between them.']]},
+{id:'halley',name:'Halley',cls:'Periodic comet',r:2.4,o:1,au:35,color:'#a5f3fc',dia:11,temp:'varies widely',day:'~2 days',g:0,count:'0',zoom:3,comet:1,
+ about:'The most famous comet. It returns about every 76 years on a long, stretched orbit.',
+ facts:[['Next visit','It is due back in the middle of 2061.'],['Last visit','It passed closest to the Sun in February 1986.'],['Turning point','It reached its farthest point in late 2023 and is now heading back.'],['Dark heart','The nucleus is darker than coal.'],['Meteor showers','Its dust causes the Eta Aquariids and the Orionids.'],['Wrong way','It orbits opposite to the planets.']],moons:[]}
+];
+B.forEach(b=>{b.x=b.y=b.z=0;b.tilt=b.tilt||0;b.inc=b.inc||0;
+ b.sats=b.moons.map((m,i)=>({name:m[0],r:m[1],d:m[2],km:m[3],P:m[4],color:m[5],fact:m[6],a:i*2.1+1,x:0,y:0,z:0}));});
+const byId=id=>B.find(b=>b.id===id);
+const HALLEY=byId('halley');
+
+// real distance (AU) -> on-screen orbit radius
+const SCALE=[[0,0]].concat(B.filter(b=>b.o&&!b.comet).map(b=>[b.au,b.o]));
+function auToR(au){for(let i=1;i<SCALE.length;i++){const[a0,r0]=SCALE[i-1],[a1,r1]=SCALE[i];if(au<=a1||i===SCALE.length-1)return r0+(au-a0)/(a1-a0)*(r1-r0)}}
+
+/* ---------- STATE ---------- */
+const S={paused:false,date:Date.now(),dps:5,orbits:true,labels:true,belt:true,comet:true,
+ sel:byId('sun'),tab:'stats',yaw:.45,pitch:.55,tYaw:.45,tPitch:.55,zoom:.8,tZoom:.8,
+ fx:0,fy:0,fz:0,from:{x:0,y:0,z:0},blend:1,hits:[],light:null,tour:-1};
+let W,H,cy,drag=null,pinch=0;
+
+/* ---------- ORBITS ---------- */
+function halleyState(t){
+ const a=17.8,e=.967,P=75.3*365.25*DAY,peri=Date.UTC(1986,1,9);
+ let M=((t-peri)/P*TAU)%TAU;if(M<0)M+=TAU;
+ let E=Math.PI;for(let i=0;i<12;i++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));
+ return{r:a*(1-e*Math.cos(E)),nu:2*Math.atan2(Math.sqrt(1+e)*Math.sin(E/2),Math.sqrt(1-e)*Math.cos(E/2))};
+}
+function halleyPos(nu,r){const ang=2.2-nu,R=auToR(r);return{x:Math.cos(ang)*R,z:Math.sin(ang)*R,y:Math.sin(nu+1.9)*R*.22}}
+function ringPoint(b,t){return{x:Math.cos(t)*b.o,z:Math.sin(t)*b.o,y:Math.sin(t)*b.o*Math.sin(b.inc)}}
+
+function update(dt){
+ if(!S.paused)S.date=Math.min(Date.UTC(2100,11,31),Math.max(Date.UTC(1900,0,1),S.date+dt*S.dps*DAY));
+ const d=(S.date-J2000)/DAY;
+ B.forEach(b=>{
+  if(b.comet){const h=halleyState(S.date);b.au=h.r;Object.assign(b,halleyPos(h.nu,h.r))}
+  else if(b.o)Object.assign(b,ringPoint(b,(b.L+360*d/b.P)*Math.PI/180));
+  b.sats.forEach(m=>{
+   if(!S.paused)m.a+=dt*Math.sign(m.P)*2.2/Math.sqrt(Math.abs(m.P)+.3);
+   m.x=b.x+Math.cos(m.a)*m.d;m.z=b.z+Math.sin(m.a)*m.d;m.y=b.y+Math.sin(m.a)*m.d*Math.sin(b.tilt);
+  });
+ });
+ S.yaw+=(S.tYaw-S.yaw)*.1;S.pitch+=(S.tPitch-S.pitch)*.1;S.zoom+=(S.tZoom-S.zoom)*.08;
+ S.blend=Math.min(1,S.blend+dt*1.4);
+ const k=1-Math.pow(1-S.blend,3);
+ S.fx=S.from.x+(S.sel.x-S.from.x)*k;S.fy=S.from.y+(S.sel.y-S.from.y)*k;S.fz=S.from.z+(S.sel.z-S.from.z)*k;
+ // lift the view when the info sheet covers the lower half of a phone
+ const want=(W<=760&&!$('panel').classList.contains('hidden'))?H*.36:H*.5;
+ cy+=(want-cy)*.1;
+ if(S.light){
+  S.light.t+=dt*S.light.rate;
+  const au=S.light.t/LIGHT_S;
+  B.filter(b=>b.o&&!b.comet).forEach(b=>{if(au>=b.au&&!S.light.hit.includes(b.id)){S.light.hit.push(b.id);drawHud()}});
+  $('clock').textContent=fmtTime(S.light.t);
+  if(au>40){S.light.t=40*LIGHT_S;S.light.rate=0}
+ }
+}
+
+/* ---------- RENDER ---------- */
+const STARS=Array.from({length:450},()=>({x:Math.random(),y:Math.random(),s:Math.random()*1.3+.3,a:Math.random()*.7+.2,p:Math.random()*.08+.02}));
+const BELT=Array.from({length:380},()=>{const d=196+Math.random()*32;return{d,a:Math.random()*TAU,y:(Math.random()-.5)*9,s:Math.random()*1.5+.6}});
+
+function project(x,y,z){
+ const dx=x-S.fx,dy=y-S.fy,dz=z-S.fz,c=Math.cos(S.yaw),s=Math.sin(S.yaw),cp=Math.cos(S.pitch),sp=Math.sin(S.pitch);
+ const x1=dx*c-dz*s,z1=dz*c+dx*s,y2=dy*cp-z1*sp,depth=z1*cp+dy*sp+680/S.zoom;
+ if(depth<=18)return null;
+ const k=640/depth;return{x:W/2+x1*k,y:cy+y2*k,k,depth};
+}
+function path(n,fn){ctx.beginPath();let on=false;for(let i=0;i<=n;i++){const q=fn(i/n),p=project(q.x,q.y,q.z);if(!p){on=false;continue}on?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);on=true}}
+function circle(x,y,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()}
+
+function ringHalf(b,front){
+ const a0=front?0:Math.PI,c=Math.cos(-S.yaw),s=Math.sin(-S.yaw);
+ b.rings.forEach(([r1,r2,col])=>{
+  ctx.beginPath();
+  [[r2,0],[r1,1]].forEach(([r,rev])=>{for(let i=0;i<=48;i++){
+   const a=a0+(rev?48-i:i)/48*Math.PI,lx=Math.cos(a)*r,lz=Math.sin(a)*r,tz=lz*Math.cos(b.tilt);
+   const p=project(b.x+lx*c-tz*s,b.y+lz*Math.sin(b.tilt),b.z+tz*c+lx*s);
+   if(p)ctx.lineTo(p.x,p.y);
+  }});
+  ctx.closePath();ctx.fillStyle=col;ctx.fill();
+ });
+}
+
+function drawBody(b,p,sun,t){
+ const r=Math.max(2.2,b.r*p.k),x=p.x,y=p.y;
+ if(b.id==='sun'){
+  const cr=r*3.4*(1+Math.sin(t*2.5)*.035),g=ctx.createRadialGradient(x,y,r*.4,x,y,cr);
+  g.addColorStop(0,'rgba(255,251,235,.95)');g.addColorStop(.22,'rgba(251,191,36,.5)');g.addColorStop(1,'rgba(234,88,12,0)');
+  circle(x,y,cr,g);
+  const c=ctx.createRadialGradient(x-r*.25,y-r*.25,r*.1,x,y,r);
+  c.addColorStop(0,'#fff');c.addColorStop(.55,'#fde047');c.addColorStop(1,'#f59e0b');
+  circle(x,y,r,c);return;
+ }
+ if(b.comet){
+  // tail always points away from the Sun and grows when close to it
+  if(sun){const dx=x-sun.x,dy=y-sun.y,n=Math.hypot(dx,dy)||1,len=Math.min(120,14+90/Math.max(.6,b.au))*Math.max(1,p.k);
+   const g=ctx.createLinearGradient(x,y,x+dx/n*len,y+dy/n*len);g.addColorStop(0,'rgba(165,243,252,.8)');g.addColorStop(1,'rgba(165,243,252,0)');
+   ctx.strokeStyle=g;ctx.lineWidth=r*1.6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx/n*len,y+dy/n*len);ctx.stroke()}
+  circle(x,y,r,'#ecfeff');return;
+ }
+ if(b.rings)ringHalf(b,false);
+ if(b.atm&&r>4){const g=ctx.createRadialGradient(x,y,r*.85,x,y,r*1.28);g.addColorStop(0,b.atm);g.addColorStop(1,'transparent');circle(x,y,r*1.28,g)}
+ ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();
+ ctx.fillStyle=b.color;ctx.fillRect(x-r,y-r,r*2,r*2);
+ if(b.bands&&r>5){ctx.globalAlpha=.6;b.bands.forEach((c,i)=>{ctx.fillStyle=c;ctx.fillRect(x-r,y-r+i/b.bands.length*2*r,r*2,2*r/b.bands.length+.5)});ctx.globalAlpha=1}
+ if(b.spot&&r>9){ctx.fillStyle='rgba(185,28,28,.8)';ctx.beginPath();ctx.ellipse(x+Math.cos(t*.8)*r*.35,y+r*.24,r*.24,r*.14,0,0,TAU);ctx.fill()}
+ if(b.id==='earth'&&r>5){const a=t*.5;
+  circle(x+Math.sin(a)*r*.4,y-r*.15,r*.38,'#10b981');circle(x-Math.cos(a)*r*.35,y+r*.3,r*.28,'#10b981');
+  ctx.fillStyle='rgba(248,250,252,.85)';ctx.fillRect(x-r,y-r,r*2,r*.22);ctx.fillRect(x-r,y+r*.82,r*2,r*.2)}
+ if(b.id==='pluto'&&r>5){circle(x+r*.1,y+r*.15,r*.32,'#f5e6d3');circle(x+r*.38,y+r*.05,r*.24,'#f5e6d3')}
+ if((b.id==='mercury'||b.id==='ceres'||b.id==='pluto')&&r>5)[[-.4,-.2,.18],[.35,-.4,.12],[-.1,.45,.14]].forEach(c=>circle(x+c[0]*r,y+c[1]*r,c[2]*r,'rgba(0,0,0,.22)'));
+ if(b.id==='ceres'&&r>5)circle(x+r*.2,y,r*.07,'#fff');
+ let ux=-.6,uy=-.4;if(sun){const dx=sun.x-x,dy=sun.y-y,n=Math.hypot(dx,dy)||1;ux=dx/n;uy=dy/n}
+ const g=ctx.createRadialGradient(x+ux*r*.42,y+uy*r*.42,r*.12,x,y,r*1.15);
+ g.addColorStop(0,'rgba(255,255,255,.18)');g.addColorStop(.55,'rgba(0,0,0,.08)');g.addColorStop(.88,'rgba(2,4,12,.84)');g.addColorStop(1,'rgba(1,2,8,.95)');
+ ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.restore();
+ if(b.rings)ringHalf(b,true);
+}
+
+function render(t){
+ ctx.fillStyle='#030611';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#fff';
+ STARS.forEach(s=>{ctx.globalAlpha=s.a;ctx.fillRect(((s.x*W-S.yaw*180*s.p)%W+W)%W,((s.y*H-S.pitch*180*s.p)%H+H)%H,s.s,s.s)});
+ ctx.globalAlpha=1;
+ if(S.orbits)B.forEach(b=>{
+  if(!b.o||(b.comet&&!S.comet))return;
+  if(b.comet)path(240,f=>{const nu=-Math.PI+f*TAU;return halleyPos(nu,17.8*(1-.967*.967)/(1+.967*Math.cos(nu)))});
+  else path(120,f=>ringPoint(b,f*TAU));
+  const on=S.sel===b;
+  ctx.strokeStyle=on?'rgba(56,189,248,.6)':'rgba(148,163,184,.18)';ctx.lineWidth=on?1.5:1;
+  ctx.setLineDash(b.dwarf||b.comet?[4,5]:[]);ctx.stroke();ctx.setLineDash([]);
+ });
+ if(S.light){const R=auToR(S.light.t/LIGHT_S);path(160,f=>({x:Math.cos(f*TAU)*R,y:0,z:Math.sin(f*TAU)*R}));ctx.strokeStyle='#fde047';ctx.lineWidth=2.5;ctx.stroke()}
+
+ const q=[],sun=project(0,0,0);S.hits=[];
+ B.forEach(b=>{
+  if(b.comet&&!S.comet)return;
+  const p=project(b.x,b.y,b.z);if(p){q.push({d:p.depth,b,p});S.hits.push({b,x:p.x,y:p.y,r:Math.max(13,b.r*p.k+6),d:p.depth})}
+  b.sats.forEach(m=>{const mp=project(m.x,m.y,m.z);if(mp){q.push({d:mp.depth,m,p:mp,b});
+   if(S.sel===b)S.hits.push({b,m,x:mp.x,y:mp.y,r:Math.max(11,m.r*mp.k+4),d:mp.depth})}});
+ });
+ if(S.belt)BELT.forEach(a=>{if(!S.paused)a.a+=.0006;const p=project(Math.cos(a.a)*a.d,a.y,Math.sin(a.a)*a.d);if(p)q.push({d:p.depth,a,p})});
+ q.sort((a,b)=>b.d-a.d);
+ const placed=[];
+ q.forEach(o=>{
+  if(o.a){ctx.globalAlpha=.6;ctx.fillStyle='#94a3b8';const s=Math.max(.8,o.a.s*o.p.k*.7);ctx.fillRect(o.p.x,o.p.y,s,s);ctx.globalAlpha=1}
+  else if(o.m){circle(o.p.x,o.p.y,Math.max(1.4,o.m.r*o.p.k),o.m.color);
+   if(S.labels&&S.sel===o.b){ctx.font='10px Inter,sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(203,213,225,.8)';ctx.fillText(o.m.name,o.p.x,o.p.y-o.m.r*o.p.k-5)}}
+  else drawBody(o.b,o.p,sun,t);
+ });
+ if(S.labels){
+  ctx.textAlign='center';
+  // selected first, then outermost; skip labels that would overlap
+  B.slice().sort((a,b)=>(b===S.sel)-(a===S.sel)||b.au-a.au).forEach(b=>{
+   const h=S.hits.find(h=>h.b===b&&!h.m);if(!h)return;
+   const on=S.sel===b,p=project(b.x,b.y,b.z),ly=p.y-Math.max(2.2,b.r*p.k)-8;
+   if(placed.some(l=>Math.abs(l.x-p.x)<46&&Math.abs(l.y-ly)<12))return;
+   placed.push({x:p.x,y:ly});
+   ctx.font=on?'600 12px "Space Grotesk",sans-serif':'11px Inter,sans-serif';ctx.fillStyle=on?'#38bdf8':'rgba(226,232,240,.8)';ctx.fillText(b.name,p.x,ly);
+  });
+ }
+}
+
+/* ---------- PANEL ---------- */
+const nf=n=>Math.round(n).toLocaleString('en-US');
+function fmtTime(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=Math.floor(s%60);return(h?h+' h ':'')+(h||m?m+' min ':'')+x+' s'}
+let you={kg:60,age:20};
+function yearText(b){if(b.id==='sun')return b.year;if(b.comet)return'~76 years';return b.P<700?Math.round(b.P)+' days':(b.P/365.25).toFixed(b.P<5000?1:0)+' years'}
+const cell=(k,v,id)=>`<div class="cell"><small>${k}</small><b ${id?`id="${id}"`:''}>${v}</b></div>`;
+
+function drawPanel(){
+ const b=S.sel;
+ $('cls').textContent=b.cls;$('name').textContent=b.name;
+ $('dot').style.cssText=`background:${b.color};box-shadow:0 0 12px ${b.color}`;
+ document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===S.tab));
+ let h='';
+ if(S.tab==='stats'){
+  h=`<p class="card">${b.about}</p><div class="grid">`+
+   cell(b.comet?'Nucleus size':'Diameter','~'+nf(b.dia)+' km')+
+   cell(b.comet?'Distance now':'From the Sun',b.au?b.au.toFixed(2)+' AU':'centre','distNow')+
+   cell('One year',yearText(b))+cell('One spin',b.day)+cell('Temperature',b.temp)+
+   cell('Gravity (Earth = 1)',b.comet?'almost none':b.g)+
+   cell('Sunlight takes',b.au?fmtTime(b.au*LIGHT_S):'—','lightNow')+
+   cell(b.id==='sun'?'Family':'Known moons',b.count)+`</div>`;
+  if(b.id!=='sun')h+=`<div class="card"><h3>Size next to Earth</h3><div class="muted">${b.dia>12742?(b.dia/12742).toFixed(1)+'× as wide as Earth':(b.dia/12742*100).toFixed(b.dia<100?2:0)+'% of Earth\'s width'}</div></div>`;
+ }else if(S.tab==='facts'){
+  h=b.facts.map(f=>`<div class="card"><h3>${f[0]}</h3>${f[1]}</div>`).join('');
+ }else if(S.tab==='moons'){
+  h=b.sats.length?`<p class="muted" style="margin-bottom:8px">${b.count} known. Highlights shown here. Orbit sizes and speeds are not to scale.</p>`+
+   b.sats.map(m=>`<div class="card" id="moon-${m.name}"><h3>${m.name}</h3><div class="muted mono">${nf(m.km)} km · orbits in ${Math.abs(m.P)} days${m.P<0?' (backwards)':''}</div>${m.fact}</div>`).join('')
+   :`<p class="card">${b.id==='sun'?'The Sun has planets rather than moons. Pick one below.':b.name+' has no known moons.'}</p>`;
+ }else{
+  h=`<div class="row" style="margin-bottom:10px"><label>Weight on Earth (kg) <input type="number" id="kg" value="${you.kg}" min="1" max="500" style="width:72px"></label><label>Age (years) <input type="number" id="age" value="${you.age}" min="0" max="130" style="width:66px"></label></div><div id="youOut"></div>`;
+ }
+ $('body').innerHTML=h;
+ if(S.tab==='you'){
+  const calc=()=>{you={kg:+$('kg').value||0,age:+$('age').value||0};
+   const solid=['mercury','venus','earth','mars','ceres','pluto'].includes(b.id);
+   let o=b.comet?'<div class="card">Gravity here is so weak that you could leap off the comet.</div>':
+    `<div class="card"><div class="muted">On a scale ${solid?'on':'at the '+(b.id==='sun'?'surface of the':'cloud tops of')} ${b.name} you would read</div><div class="big">${(you.kg*b.g).toFixed(1)} kg</div></div>`;
+   if(b.id!=='sun'){const yrs=you.age*365.25/(b.comet?75.3*365.25:b.P);
+    o+=`<div class="card"><div class="muted">Your age in ${b.name} years</div><div class="big">${yrs.toFixed(yrs<10?2:1)}</div><div class="muted">Next ${b.name} birthday in about ${nf((Math.floor(yrs)+1-yrs)*(b.comet?75.3*365.25:b.P))} Earth days</div></div>`}
+   $('youOut').innerHTML=o};
+  $('kg').oninput=$('age').oninput=calc;calc();
+ }
+ $('body').scrollTop=0;
+}
+function liveStats(){const b=S.sel;if(b.comet&&S.tab==='stats'&&$('distNow')){$('distNow').textContent=b.au.toFixed(2)+' AU';$('lightNow').textContent=fmtTime(b.au*LIGHT_S)}}
+
+function showPanel(on){$('panel').classList.toggle('hidden',!on);$('openPanel').classList.toggle('hidden',on)}
+function fitZoom(){return Math.max(.27,Math.min(.82,Math.min(W,H*1.5)/1250))}
+function select(b,open=true){
+ S.from={x:S.fx,y:S.fy,z:S.fz};S.blend=0;S.sel=b;
+ if(b.id==='sun'){S.tZoom=fitZoom();S.tPitch=.55}else{S.tZoom=b.zoom;S.tPitch=b.id==='saturn'?.36:.3}
+ if(b.comet){S.comet=true;$('cometBtn').classList.add('on')}
+ [...$('dock').children].forEach(x=>{const on=x.dataset.id===b.id;x.classList.toggle('on',on);if(on)$('dock').scrollTo({left:x.offsetLeft-$('dock').clientWidth/2+x.offsetWidth/2,behavior:'smooth'})});
+ drawPanel();if(open)showPanel(true);
+}
+
+/* ---------- LIGHT RACE ---------- */
+function drawHud(){
+ if(!S.light)return;
+ $('hud').innerHTML=`<div class="row" style="justify-content:space-between"><h3>💡 Sunlight's journey</h3><button id="stopLight" aria-label="Stop light race">✕</button></div><div class="big mono" id="clock">${fmtTime(S.light.t)}</div><div class="muted">Playing at ${S.light.rate||600}× real time</div>`+
+  `<div class="row" style="margin:6px 0"><button id="slower">Slower</button><button id="faster">Faster</button></div>`+
+  S.light.hit.slice(-4).map(id=>`<div>✔ ${byId(id).name} <span class="muted">after ${fmtTime(byId(id).au*LIGHT_S)}</span></div>`).join('');
+ $('stopLight').onclick=()=>{S.light=null;$('hud').classList.add('hidden')};
+ $('slower').onclick=()=>{S.light.rate=Math.max(60,(S.light.rate||600)/2);drawHud()};
+ $('faster').onclick=()=>{S.light.rate=Math.min(4800,(S.light.rate||600)*2);drawHud()};
+}
+function startLight(){endTour();select(byId('sun'),false);showPanel(false);S.light={t:0,rate:120,hit:[]};$('hud').classList.remove('hidden');drawHud()}
+
+/* ---------- TOUR ---------- */
+function tourStep(i){
+ if(i<0)return;if(i>=B.length)return endTour();
+ S.tour=i;const b=B[i];select(b,false);showPanel(false);
+ $('tourBox').classList.remove('hidden');
+ $('tourBox').innerHTML=`<div class="muted">Stop ${i+1} of ${B.length}</div><h3 style="font-size:18px">${b.name}</h3><p>${b.about}</p><p style="margin-top:6px;color:#fde68a">${b.facts[0][0]}: ${b.facts[0][1]}</p><div class="row" style="margin-top:10px"><button id="prev" ${i?'':'disabled'}>← Back</button><button id="next" class="on">${i<B.length-1?'Next →':'Finish'}</button><button id="more">More</button><button id="quit">Exit</button></div>`;
+ $('prev').onclick=()=>tourStep(i-1);$('next').onclick=()=>tourStep(i+1);$('quit').onclick=endTour;
+ $('more').onclick=()=>{endTour();showPanel(true)};
+}
+function endTour(){S.tour=-1;$('tourBox').classList.add('hidden')}
+
+/* ---------- MODALS ---------- */
+let lastFocus;
+function openModal(title,html){if($('modal').classList.contains('hidden'))lastFocus=document.activeElement;$('modalBox').innerHTML=`<header><h2>${title}</h2><button id="x" aria-label="Close">✕</button></header>${html}`;$('modal').classList.remove('hidden');$('x').onclick=closeModal;$('x').focus()}
+function closeModal(){$('modal').classList.add('hidden');lastFocus&&lastFocus.focus()}
+$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
+
+const QUIZ=[
+['Which planet is the hottest?',['Venus','Mercury','Mars','Jupiter'],'Its thick CO₂ atmosphere traps heat.'],
+['Which planet has the most known moons?',['Saturn','Jupiter','Uranus','Neptune'],'Saturn has 293 and Jupiter 115.'],
+['Which is the largest moon in the Solar System?',['Ganymede','Titan','The Moon','Europa'],'Ganymede is even wider than Mercury.'],
+['Which planet rolls around the Sun on its side?',['Uranus','Neptune','Saturn','Venus'],'Its axis is tilted about 98°.'],
+['Where is the volcano Olympus Mons?',['Mars','Venus','Io','Earth'],'It is about 22 km high.'],
+['About how long does sunlight take to reach Earth?',['8 minutes','8 seconds','1 hour','1 day'],'About 8 minutes 19 seconds.'],
+['Which planet is less dense than water?',['Saturn','Jupiter','Neptune','Mars'],'It is mostly hydrogen and helium.'],
+['Which planet has a day longer than its year?',['Venus','Earth','Mars','Jupiter'],'243 days to spin, 225 to orbit.'],
+['When is Halley\'s Comet due back?',['2061','2035','2100','2029'],'It returns about every 76 years.'],
+['Which moon sprays jets of water ice into space?',['Enceladus','Phobos','Callisto','Charon'],'The jets come from a hidden ocean.'],
+['Which planet was predicted by maths before it was seen?',['Neptune','Uranus','Saturn','Mercury'],'It was found in 1846.'],
+['Which is a dwarf planet in the asteroid belt?',['Ceres','Pluto','Vesta','Titan'],'Pluto is a dwarf planet too, but it lives in the Kuiper Belt.'],
+['Which spacecraft has visited both Uranus and Neptune?',['Voyager 2','Voyager 1','Cassini','New Horizons'],'It flew past them in 1986 and 1989.'],
+['What causes Earth\'s seasons?',['The tilt of its axis','Distance from the Sun','The Moon','Sunspots'],'The 23.4° tilt changes how directly sunlight hits.']
+];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function quiz(){
+ const qs=shuffle(QUIZ).slice(0,8);let i=0,score=0;
+ const ask=()=>{const[q,opts,why]=qs[i];
+  openModal('🧠 Space quiz',`<div class="muted">Question ${i+1} of ${qs.length} · Score ${score}</div><h3 style="margin:6px 0;font-size:16px">${q}</h3>${shuffle(opts).map(o=>`<button class="opt">${o}</button>`).join('')}<div id="why" style="margin-top:12px"></div>`);
+  const btns=[...document.querySelectorAll('.opt')];
+  btns.forEach(btn=>btn.onclick=()=>{const ok=btn.textContent===opts[0];if(ok)score++;
+   btns.forEach(x=>{x.disabled=true;if(x.textContent===opts[0])x.classList.add('right')});if(!ok)btn.classList.add('wrong');
+   $('why').innerHTML=`<p>${ok?'Correct!':'Not quite.'} ${why}</p><button id="nx" class="on" style="margin-top:8px">${i<qs.length-1?'Next question':'See score'}</button>`;
+   $('nx').onclick=()=>{if(++i<qs.length)ask();else{openModal('Your result',`<div class="big">${score} / ${qs.length}</div><p>${score>=7?'Mission commander!':score>=5?'Solid astronaut.':'Take the tour, then try again.'}</p><button id="again" class="on" style="margin-top:10px">Play again</button>`);$('again').onclick=quiz}};
+   $('nx').focus();
+  });
+ };ask();
+}
+function compare(key='dia'){
+ const opts={dia:['Diameter',' km'],g:['Gravity','× Earth'],au:['Distance from Sun',' AU'],P:['Length of year',' days']};
+ const list=B.filter(b=>!b.comet&&(key!=='dia'&&key!=='g'?b.id!=='sun':b.id!=='sun'));
+ const max=Math.max(...list.map(b=>b[key]));
+ openModal('⚖️ Compare worlds',`<div class="row">${Object.entries(opts).map(([k,v])=>`<button data-k="${k}" class="${k===key?'on':''}">${v[0]}</button>`).join('')}</div>`+
+  list.map(b=>`<div class="bar"><span>${b.name}</span><div><div style="width:${b[key]/max*100}%;background:${b.color}"></div><span class="muted mono">${b[key].toLocaleString('en-US')}${opts[key][1]}</span></div></div>`).join('')+
+  `<p class="muted">Bars are to true proportion. The Sun is left out: it is ${nf(1392700/139820)}× wider than Jupiter.</p>`);
+ document.querySelectorAll('[data-k]').forEach(x=>x.onclick=()=>compare(x.dataset.k));
+}
+
+/* ---------- CONTROLS ---------- */
+let toastT;
+function toast(m){$('toast').textContent=m;$('toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('show'),1800)}
+function togglePlay(){S.paused=!S.paused;$('playBtn').textContent=S.paused?'▶ Play':'⏸ Pause'}
+$('playBtn').onclick=togglePlay;
+$('homeBtn').onclick=()=>{endTour();select(byId('sun'),false)};
+$('tourBtn').onclick=()=>{S.light=null;$('hud').classList.add('hidden');tourStep(0)};
+$('quizBtn').onclick=quiz;$('compareBtn').onclick=()=>compare();$('lightBtn').onclick=startLight;
+['orbits','labels','belt','comet'].forEach(k=>$(k+'Btn').onclick=e=>{S[k]=!S[k];e.target.classList.toggle('on',S[k])});
+$('closePanel').onclick=()=>showPanel(false);
+$('openPanel').onclick=()=>{endTour();showPanel(true)};
+document.querySelectorAll('#tabs button').forEach(x=>x.onclick=()=>{S.tab=x.dataset.tab;drawPanel()});
+function setSpeed(){const v=+$('speed').value;S.dps=Math.pow(10,v/100*4-1);
+ $('speedOut').textContent=S.dps<1?S.dps.toFixed(1)+' days/sec':S.dps<365?Math.round(S.dps)+' days/sec':(S.dps/365.25).toFixed(1)+' years/sec'}
+$('speed').oninput=setSpeed;setSpeed();
+$('todayBtn').onclick=()=>{S.date=Date.now();$('dateIn').value='';toast('Planets set to today')};
+$('dateIn').onchange=e=>{const t=Date.parse(e.target.value+'T12:00:00Z');if(!isNaN(t)&&t>=Date.UTC(1900,0,1)&&t<=Date.UTC(2100,11,31)){S.date=t;if(!S.paused)togglePlay();toast('Jumped to date, paused')}};
+B.forEach(b=>{const x=document.createElement('button');x.dataset.id=b.id;x.innerHTML=`<i style="background:${b.color}"></i>${b.name}`;x.onclick=()=>{endTour();select(b)};$('dock').appendChild(x)});
+
+/* ---------- POINTER + KEYS ---------- */
+const pts=new Map(),clampZ=z=>Math.max(.25,Math.min(5.5,z));
+const hitAt=(x,y)=>S.hits.filter(h=>Math.hypot(x-h.x,y-h.y)<=h.r).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);
+ if(pts.size===1)drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};
+ if(pts.size===2){const[a,b]=[...pts.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);drag=null}};
+canvas.onpointermove=e=>{
+ if(pts.has(e.pointerId))pts.set(e.pointerId,e);
+ if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch)S.tZoom=clampZ(S.tZoom*d/pinch);pinch=d;return}
+ if(drag){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6)drag.moved=true;
+  S.tYaw+=(e.clientX-drag.x)*.006;S.tPitch=Math.max(-1.35,Math.min(1.45,S.tPitch+(e.clientY-drag.y)*.0055));drag.x=e.clientX;drag.y=e.clientY;$('tip').classList.add('hidden');return}
+ if(e.pointerType==='mouse'){const h=hitAt(e.clientX,e.clientY),t=$('tip');t.classList.toggle('hidden',!h);canvas.style.cursor=h?'pointer':'';
+  if(h){t.innerHTML=h.m?`<b>${h.m.name}</b> · moon of ${h.b.name}`:`<b>${h.b.name}</b> · ${h.b.cls}`;t.style.left=Math.min(e.clientX+14,W-t.offsetWidth-8)+'px';t.style.top=e.clientY+14+'px'}}
+};
+function release(e){
+ if(e.type==='pointerup'&&drag&&!drag.moved){const h=hitAt(e.clientX,e.clientY);
+  if(h){endTour();if(h.m){S.tab='moons';drawPanel();showPanel(true);const c=$('moon-'+h.m.name);c.style.borderColor='#38bdf8';c.scrollIntoView({block:'nearest'})}else select(h.b)}}
+ pts.delete(e.pointerId);drag=null;pinch=0;
+}
+canvas.onpointerup=canvas.onpointercancel=release;
+canvas.onpointerleave=()=>$('tip').classList.add('hidden');
+canvas.addEventListener('wheel',e=>{e.preventDefault();S.tZoom=clampZ(S.tZoom*(e.deltaY>0?.9:1.11))},{passive:false});
+addEventListener('keydown',e=>{
+ if(e.key==='Escape'){closeModal();return}
+ if(e.target.matches('input,button,select')||!$('modal').classList.contains('hidden'))return;
+ const i=B.indexOf(S.sel);
+ if(e.code==='Space'){e.preventDefault();togglePlay()}
+ else if(e.key==='ArrowRight')select(B[(i+1)%B.length]);
+ else if(e.key==='ArrowLeft')select(B[(i+B.length-1)%B.length]);
+});
+
+/* ---------- START ---------- */
+function resize(){W=innerWidth;H=innerHeight;cy=H/2;const d=Math.min(devicePixelRatio||1,2);canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);resize();
+select(byId('sun'),false);S.zoom=S.tZoom;showPanel(W>760);
+let last=performance.now(),lastLabel=0;
+(function loop(now){
+ const dt=Math.max(0,Math.min((now-last)/1000,.05));last=now;
+ update(dt);render(now/1000);
+ if(now-lastLabel>150){lastLabel=now;$('dateOut').textContent=new Date(S.date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});liveStats()}
+ requestAnimationFrame(loop);
+})(last);
+})();
+</script>
+</body>
+</html>

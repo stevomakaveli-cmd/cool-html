@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CYBER-RIG // WORKSTATION & PC ANATOMY 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-obsidian: #05070e;
+            --neon-cyan: #00f3ff;
+            --electric-amber: #ffb700;
+            --neon-emerald: #00ff88;
+            --neon-purple: #b537f2;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-obsidian);
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+
+        .font-cyber { font-family: 'Orbitron', sans-serif; }
+        .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+
+        #webglContainer {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: var(--neon-cyan);
+            box-shadow: 0 0 12px rgba(0, 243, 255, 0.9);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+        input[type="range"]::-moz-range-thumb {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: var(--neon-cyan);
+            border: none;
+            box-shadow: 0 0 12px rgba(0, 243, 255, 0.9);
+            cursor: pointer;
+        }
+
+        /* Glassmorphism HUD */
+        .cyber-glass {
+            background: rgba(7, 11, 24, 0.76);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+        }
+
+        .panel-hidden-right {
+            transform: translateX(calc(100% + 2rem));
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        @media (max-width: 768px) {
+            .panel-hidden-right {
+                transform: translateY(calc(100% + 2rem));
+            }
+        }
+
+        .cyber-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+        .cyber-scroll::-webkit-scrollbar-track { background: transparent; }
+        .cyber-scroll::-webkit-scrollbar-thumb { background: rgba(0, 243, 255, 0.28); border-radius: 4px; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="relative text-slate-100 antialiased overflow-hidden">
+
+    <!-- Three.js WebGL Viewport -->
+    <div id="webglContainer"></div>
+
+    <!-- TOP-LEFT HEADER, SCALE TIERS & INTERACTIVE CONTROLS -->
+    <header class="fixed top-3 left-3 sm:top-4 sm:left-4 z-20 flex flex-col gap-2 max-w-[calc(100vw-4.5rem)] pointer-events-none">
+        <div class="flex items-center gap-2.5">
+            <div class="w-3 h-3 rounded-sm rotate-45 bg-[#00f3ff] shadow-[0_0_12px_#00f3ff] shrink-0"></div>
+            <h1 class="font-cyber text-sm sm:text-lg font-black tracking-widest uppercase bg-gradient-to-r from-white via-[#00f3ff] to-[#b537f2] bg-clip-text text-transparent truncate">
+                CYBER-RIG // WORKSTATION 3D
+            </h1>
+        </div>
+
+        <!-- 4 Progressive Scale Tiers -->
+        <div class="pointer-events-auto flex flex-wrap items-center gap-1 p-1 rounded-2xl cyber-glass w-fit">
+            <button data-tier="1" class="tier-btn active px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-cyber font-bold tracking-wider uppercase transition-all bg-[#00f3ff]/20 text-[#00f3ff] border border-[#00f3ff]/50">
+                1. DESK & PERIPHERALS
+            </button>
+            <button data-tier="2" class="tier-btn px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-cyber font-bold tracking-wider uppercase transition-all text-slate-400 hover:text-white border border-transparent">
+                2. TOWER MACRO
+            </button>
+            <button data-tier="3" class="tier-btn px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-cyber font-bold tracking-wider uppercase transition-all text-slate-400 hover:text-white border border-transparent">
+                3. INTERNAL BOARDS
+            </button>
+            <button data-tier="4" class="tier-btn px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-cyber font-bold tracking-wider uppercase transition-all text-slate-400 hover:text-white border border-transparent">
+                4. MICRO SILICON
+            </button>
+        </div>
+
+        <!-- Assembly, Signal Flow & Monitor OS App Controls -->
+        <div class="pointer-events-auto flex flex-wrap items-center gap-1.5">
+            <button id="btnAssembled" class="px-2.5 py-1 rounded-xl cyber-glass hover:border-[#00f3ff]/60 text-[10px] sm:text-[11px] font-mono-tech font-semibold text-slate-200 transition-all active:scale-95">
+                ASSEMBLED
+            </button>
+            <button id="btnExploded" class="px-2.5 py-1 rounded-xl cyber-glass border-[#00f3ff]/50 bg-[#00f3ff]/15 hover:bg-[#00f3ff]/25 text-[10px] sm:text-[11px] font-mono-tech font-semibold text-[#00f3ff] transition-all active:scale-95">
+                EXPLODED
+            </button>
+            <button id="btnSignals" class="px-2.5 py-1 rounded-xl cyber-glass hover:border-[#00ff88]/60 text-[10px] sm:text-[11px] font-mono-tech font-semibold text-[#00ff88] flex items-center gap-1.5 transition-all active:scale-95">
+                <span id="signalDot" class="w-2 h-2 rounded-full bg-[#00ff88] animate-ping"></span>
+                <span id="signalLabel">SIGNALS: ON</span>
+            </button>
+            <button id="btnMonitorApp" class="px-2.5 py-1 rounded-xl cyber-glass hover:border-[#ffb700]/60 text-[10px] sm:text-[11px] font-mono-tech font-semibold text-[#ffb700] transition-all active:scale-95">
+                OS APP: TERMINAL
+            </button>
+            <button id="btnQuizMode" class="px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#b537f2]/85 to-[#00f3ff]/85 hover:from-[#b537f2] hover:to-[#00f3ff] border border-white/25 text-[10px] sm:text-[11px] font-cyber font-bold tracking-wider uppercase text-white shadow-lg transition-all active:scale-95">
+                QUIZ
+            </button>
+        </div>
+
+        <!-- Explode Slider & Live Keyboard Hint -->
+        <div class="pointer-events-auto flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-2xl cyber-glass w-56 sm:w-64">
+                <span class="text-[10px] font-mono-tech text-slate-400 uppercase shrink-0">Explode</span>
+                <input type="range" id="explodeSlider" min="0" max="100" step="1" value="0">
+                <span id="explodeReadout" class="text-xs font-mono-tech font-bold text-[#00f3ff] w-9 text-right shrink-0">0%</span>
+            </div>
+            <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-2xl cyber-glass text-[11px] font-mono-tech text-slate-300">
+                <span class="w-2 h-2 rounded-full bg-[#00f3ff] animate-pulse"></span>
+                <span>Type on your real keyboard to animate 3D keys & live monitor!</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- TOP-RIGHT INSPECTOR TOGGLE BUTTON -->
+    <button id="openInspectorBtn" aria-label="Open Hardware Inspector" class="fixed top-3 right-3 sm:top-4 sm:right-4 z-20 p-3 rounded-2xl cyber-glass text-[#00f3ff] hover:text-white hover:border-[#00f3ff]/60 transition-all shadow-lg flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
+        </svg>
+        <span class="text-xs font-cyber font-bold tracking-wider uppercase hidden sm:inline">Inspector</span>
+    </button>
+
+    <!-- QUIZ CHALLENGE HUD -->
+    <div id="quizBanner" class="hidden fixed top-36 sm:top-40 left-3 sm:left-4 z-20 w-[calc(100vw-1.5rem)] sm:w-96 rounded-3xl cyber-glass border-[#b537f2]/60 p-4 flex flex-col gap-2.5 shadow-[0_0_40px_rgba(181,55,242,0.3)]">
+        <div class="flex items-center justify-between border-b border-white/10 pb-2">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#b537f2] animate-pulse"></span>
+                <span class="font-cyber text-xs font-bold uppercase tracking-wider text-[#b537f2]">HARDWARE DIAGNOSTIC QUIZ</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <span id="quizScore" class="font-mono-tech text-xs font-bold text-[#00ff88]">SCORE: 0/0</span>
+                <button id="closeQuizBtn" class="text-xs text-slate-400 hover:text-white px-2 py-0.5 rounded bg-white/10">EXIT</button>
+            </div>
+        </div>
+        <p id="quizQuestionText" class="text-xs sm:text-sm font-medium text-white leading-relaxed"></p>
+        <div class="flex items-center justify-between gap-2">
+            <span id="quizFeedback" class="text-xs font-mono-tech text-slate-400">Click the matching 3D part!</span>
+            <button id="nextQuestionBtn" class="px-3 py-1 rounded-xl bg-[#00f3ff]/20 hover:bg-[#00f3ff]/30 border border-[#00f3ff]/50 text-[11px] font-cyber font-bold text-[#00f3ff] shrink-0">
+                NEXT →
+            </button>
+        </div>
+    </div>
+
+    <!-- COLLAPSIBLE RIGHT-HAND EDUCATIONAL INSPECTOR PANEL -->
+    <aside id="inspectorPanel" class="fixed bottom-16 right-3 left-3 md:left-auto md:top-4 md:bottom-auto md:right-4 z-30 md:w-96 max-h-[62vh] md:max-h-[calc(100vh-5.5rem)] overflow-y-auto cyber-scroll rounded-3xl cyber-glass p-5 flex flex-col gap-3.5">
+        <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-3">
+            <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span id="compTierBadge" class="px-2 py-0.5 rounded-md text-[10px] font-mono-tech font-bold uppercase tracking-wider bg-[#00f3ff]/20 text-[#00f3ff] border border-[#00f3ff]/40">
+                        TIER 1 // PERIPHERALS
+                    </span>
+                    <span id="compSizeBadge" class="text-[10px] font-mono-tech text-slate-400">27" QHD 240Hz</span>
+                </div>
+                <h2 id="compName" class="font-cyber text-lg sm:text-xl font-bold text-white tracking-wide mt-0.5">
+                    OLED GAMING MONITOR
+                </h2>
+                <span id="compAnalogy" class="text-xs font-medium text-[#ffb700]">
+                    Analogy: The Digital Window into the Computer's Mind
+                </span>
+            </div>
+            <button id="closeInspectorBtn" aria-label="Collapse Inspector" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <div class="flex flex-col gap-1">
+            <span class="text-[10px] font-mono-tech uppercase tracking-wider text-slate-400">What It Does</span>
+            <p id="compDescription" class="text-xs sm:text-[13px] text-slate-200 leading-relaxed bg-black/40 p-3 rounded-2xl border border-white/5"></p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded-2xl bg-white/5 border border-white/5">
+                <span class="text-[10px] font-mono-tech text-slate-400 uppercase block">Connection Bus</span>
+                <span id="compInterface" class="font-mono-tech font-semibold text-[#00f3ff] mt-0.5 block">DisplayPort 2.1</span>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-white/5 border border-white/5">
+                <span class="text-[10px] font-mono-tech text-slate-400 uppercase block">I/O Category</span>
+                <span id="compRole" class="font-mono-tech font-semibold text-[#00ff88] mt-0.5 block">Visual Output Device</span>
+            </div>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-[#00f3ff]/5 border border-[#00f3ff]/20 text-xs text-slate-300 leading-relaxed">
+            <span class="font-mono-tech text-[10px] uppercase text-[#00f3ff] font-bold block mb-1">SIGNAL PATHWAY & ENGINEERING:</span>
+            <span id="compHowItWorks"></span>
+        </div>
+
+        <button id="diveDeeperBtn" class="w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-[#00f3ff]/25 to-[#b537f2]/25 hover:from-[#00f3ff]/40 hover:to-[#b537f2]/40 border border-[#00f3ff]/50 text-xs font-cyber font-bold tracking-wider uppercase text-white flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg">
+            <svg class="w-4 h-4 text-[#00f3ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path>
+            </svg>
+            <span id="diveDeeperLabel">TRACE SIGNAL TO GPU</span>
+        </button>
+    </aside>
+
+    <!-- BOTTOM QUICK-SELECT COMPONENT DOCK -->
+    <nav aria-label="Hardware Parts" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[96vw]">
+        <div id="componentDock" class="flex items-center gap-1.5 p-1.5 rounded-2xl cyber-glass overflow-x-auto no-scrollbar"></div>
+    </nav>
+
+    <!-- TOAST FEEDBACK PILL -->
+    <div id="hudToast" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full cyber-glass border-[#00f3ff]/50 text-xs font-mono-tech text-[#00f3ff] opacity-0 pointer-events-none transition-opacity duration-300">
+        Inspecting Component
+    </div>
+
+    <script>
+        /**
+         * CYBER-RIG // WORKSTATION & PC ANATOMY 3D
+         * Photorealistic Three.js WebGL PBR Workstation + Live Interactive Monitor OS +
+         * Animated Mechanical Keyboard + Exploded PC Tower down to Nanometer Silicon.
+         */
+        (() => {
+            const container = document.getElementById('webglContainer');
+
+            // =========================================================================
+            // 1. EDUCATIONAL HARDWARE DATABASE (PERIPHERALS -> MACRO -> INTERNAL -> SILICON)
+            // =========================================================================
+            const HARDWARE_DB = [
+                // --- TIER 1: DESK & PERIPHERALS ---
+                {
+                    id: 'monitor',
+                    name: 'OLED Gaming & Studio Monitor',
+                    tier: 1,
+                    tierLabel: 'TIER 1 // OUTPUT PERIPHERAL',
+                    physicalScale: '27" 2560×1440 240Hz',
+                    analogy: 'The Visual Window into the Computer',
+                    accent: '#00f3ff',
+                    interface: 'DisplayPort 2.1 (80 Gbps)',
+                    role: 'High-Speed Visual Output',
+                    description: 'Displays millions of self-lit OLED pixels 240 times per second, translating binary framebuffer data from your Graphics Card (GPU) into crisp text, 3D worlds, and video.',
+                    howItWorks: 'Receives uncompressed digital video packets over the braided DisplayPort cable directly from the GPU rear I/O bracket. Type on your keyboard to see it update live!',
+                    diveTarget: 'gpu',
+                    diveText: 'FOLLOW CABLE TO GRAPHICS CARD',
+                    camPos: new THREE.Vector3(-1.8, 3.4, 6.2),
+                    camTarget: new THREE.Vector3(-2.1, 2.7, -0.8)
+                },
+                {
+                    id: 'keyboard',
+                    name: 'Mechanical RGB Keyboard',
+                    tier: 1,
+                    tierLabel: 'TIER 1 // INPUT PERIPHERAL',
+                    physicalScale: '75% CNC Aluminum (82 Keys)',
+                    analogy: 'Your Tactile Command Bridge',
+                    accent: '#00ff88',
+                    interface: 'USB-C Coiled Aviator (1000Hz)',
+                    role: 'HID Keystroke Input Device',
+                    description: 'Each key sits atop an individual mechanical spring switch with gold crosspoint contacts. Pressing a key completes a circuit and sends a USB scan code to the CPU.',
+                    howItWorks: 'An onboard microcontroller scans the key matrix 1,000 times per second (1ms polling) and fires USB interrupt packets through the coiled cable to the motherboard.',
+                    diveTarget: 'motherboard',
+                    diveText: 'TRACE USB SIGNAL TO MOTHERBOARD',
+                    camPos: new THREE.Vector3(-2.1, 2.8, 4.8),
+                    camTarget: new THREE.Vector3(-2.2, 0.35, 2.1)
+                },
+                {
+                    id: 'mouse',
+                    name: 'Wireless Optical Gaming Mouse',
+                    tier: 1,
+                    tierLabel: 'TIER 1 // INPUT PERIPHERAL',
+                    physicalScale: '58g Ultralight (26,000 DPI)',
+                    analogy: 'Precision Spatial Pointer',
+                    accent: '#b537f2',
+                    interface: '2.4GHz Low-Latency Dongle',
+                    role: 'Optical X/Y Motion Sensor',
+                    description: 'An invisible infrared LED illuminates the desk mat underneath while a high-speed optical camera takes 20,000 snapshots per second to track microscopic hand movements.',
+                    howItWorks: 'Calculates ΔX and ΔY displacement vectors onboard and transmits them via 2.4GHz radio waves to move the cursor on your monitor instantaneously.',
+                    diveTarget: 'monitor',
+                    diveText: 'SEE CURSOR ON MONITOR SCREEN',
+                    camPos: new THREE.Vector3(0.4, 2.3, 4.4),
+                    camTarget: new THREE.Vector3(0.35, 0.25, 2.15)
+                },
+                {
+                    id: 'speakers',
+                    name: 'Studio Monitor Speakers',
+                    tier: 1,
+                    tierLabel: 'TIER 1 // AUDIO PERIPHERAL',
+                    physicalScale: '3.5" Kevlar Woofer + DAC',
+                    analogy: 'The Voice of the Workstation',
+                    accent: '#ffb700',
+                    interface: 'USB Audio / 3.5mm Analog',
+                    role: 'Digital-to-Analog Acoustic Output',
+                    description: 'Converts digital PCM audio waveforms from the motherboard audio codec into physical air pressure waves using electromagnetic voice coils and Kevlar cones.',
+                    howItWorks: 'A Digital-to-Analog Converter (DAC) translates binary 1s and 0s into varying electrical voltages that vibrate the speaker diaphragm.',
+                    diveTarget: 'motherboard',
+                    diveText: 'INSPECT MOTHERBOARD AUDIO DAC',
+                    camPos: new THREE.Vector3(-4.2, 3.2, 5.4),
+                    camTarget: new THREE.Vector3(-4.9, 1.35, -0.3)
+                },
+                {
+                    id: 'cables',
+                    name: 'DisplayPort & USB Coiled Cables',
+                    tier: 1,
+                    tierLabel: 'TIER 1 // EXTERNAL INTERCONNECTS',
+                    physicalScale: 'Shielded Copper & Fiber',
+                    analogy: 'The External Nervous Pathways',
+                    accent: '#00f3ff',
+                    interface: 'DP 2.1 + USB 3.2 Gen2',
+                    role: 'High-Bandwidth External Buses',
+                    description: 'Shielded twisted-pair copper conductors wrapped in braided nylon that carry high-frequency differential signals between your PC tower and desk peripherals.',
+                    howItWorks: 'Braided metallic shielding blocks electromagnetic interference (EMI) so 240Hz video and 1000Hz input signals arrive without corruption.',
+                    diveTarget: 'gpu',
+                    diveText: 'INSPECT GPU DISPLAY OUTPUTS',
+                    camPos: new THREE.Vector3(1.5, 2.6, 5.2),
+                    camTarget: new THREE.Vector3(1.2, 0.6, 0.6)
+                },
+
+                // --- TIER 2: TOWER MACRO (CHASSIS, COOLING & POWER) ---
+                {
+                    id: 'glass_panel',
+                    name: 'Tempered Glass Side Panel',
+                    tier: 2,
+                    tierLabel: 'TIER 2 // TOWER MACRO',
+                    physicalScale: '4mm Tinted Tempered Glass',
+                    analogy: 'The Transparent Airflow Seal',
+                    accent: '#38bdf8',
+                    interface: 'Tool-Free Ball Studs',
+                    role: 'Positive Air Pressure Containment',
+                    description: 'Seals the left side of the PC chassis so intake fans build positive static pressure, forcing cool air directly across hot heatsinks rather than escaping sideways.',
+                    howItWorks: 'Slides outward when Exploded View is active so you can reach inside and inspect internal boards.',
+                    diveTarget: 'motherboard',
+                    diveText: 'STEP INSIDE: MOTHERBOARD PCB',
+                    camPos: new THREE.Vector3(1.6, 3.4, 5.4),
+                    camTarget: new THREE.Vector3(3.4, 2.1, 0.0)
+                },
+                {
+                    id: 'chassis',
+                    name: 'Mid-Tower Steel & Mesh Chassis',
+                    tier: 2,
+                    tierLabel: 'TIER 2 // TOWER MACRO',
+                    physicalScale: '465 × 230 × 450 mm',
+                    analogy: 'The Structural Exoskeleton',
+                    accent: '#94a3b8',
+                    interface: 'ATX Standoffs & Front I/O',
+                    role: 'Chassis Grounding & Wind Tunnel',
+                    description: 'Cold-rolled SPCC steel frame with ultra-fine front mesh intake. Grounds all components electrically via brass motherboard standoffs.',
+                    howItWorks: 'Channels cool room air from front-to-back and bottom-to-top while filtering out dust particles.',
+                    diveTarget: 'fans',
+                    diveText: 'INSPECT RGB INTAKE FANS',
+                    camPos: new THREE.Vector3(5.8, 3.8, 5.6),
+                    camTarget: new THREE.Vector3(3.6, 2.1, 0.0)
+                },
+                {
+                    id: 'fans',
+                    name: '3× 120mm RGB PWM Intake Fans',
+                    tier: 2,
+                    tierLabel: 'TIER 2 // THERMAL AIRFLOW',
+                    physicalScale: '120 × 25 mm (2,100 RPM)',
+                    analogy: 'The Lungs of the PC Tower',
+                    accent: '#00ff88',
+                    interface: '4-Pin PWM + 5V ARGB',
+                    role: 'Convective Air Intake',
+                    description: 'Three magnetic-levitation PWM fans mounted behind the front mesh draw cool air continuously over the GPU, RAM, and motherboard VRMs.',
+                    howItWorks: 'Pulse-Width Modulation (PWM) rapidly switches 12V power on and off to control blade RPM smoothly based on thermal sensors.',
+                    diveTarget: 'aio_cooler',
+                    diveText: 'INSPECT AIO LIQUID COOLER',
+                    camPos: new THREE.Vector3(5.4, 2.9, 4.6),
+                    camTarget: new THREE.Vector3(3.6, 2.2, 1.35)
+                },
+                {
+                    id: 'aio_cooler',
+                    name: '360mm AIO Liquid Cooler & Pump',
+                    tier: 2,
+                    tierLabel: 'TIER 2 // LIQUID THERMALS',
+                    physicalScale: 'Copper Coldplate + Top Radiator',
+                    analogy: 'The Circulatory Cooling System',
+                    accent: '#00f3ff',
+                    interface: 'AIO Pump Header + Radiator',
+                    role: 'High-Wattage CPU Heat Transfer',
+                    description: 'A copper micro-fin waterblock absorbs up to 250W of heat from the CPU lid and pumps liquid through braided tubes to the top radiator fins.',
+                    howItWorks: 'Liquid has 4× the heat capacity of air, carrying thermal energy away from the tiny CPU die to a large top-mounted radiator.',
+                    diveTarget: 'cpu_ihs',
+                    diveText: 'LIFT PUMP: EXPOSE CPU PROCESSOR',
+                    camPos: new THREE.Vector3(1.5, 3.6, 4.2),
+                    camTarget: new THREE.Vector3(3.5, 2.8, 0.1)
+                },
+                {
+                    id: 'psu',
+                    name: '1000W ATX 3.1 Modular PSU',
+                    tier: 2,
+                    tierLabel: 'TIER 2 // POWER CONVERSION',
+                    physicalScale: '160 mm (80+ Platinum)',
+                    analogy: 'The Heart Pumping Regulated Power',
+                    accent: '#ffb700',
+                    interface: '120/240V AC → 12V / 5V / 3.3V DC',
+                    role: 'Switching Power Supply',
+                    description: 'Transforms high-voltage AC wall electricity into ultra-clean, low-ripple DC power rails (+12V for GPU/CPU, +5V and +3.3V for SSDs and USB).',
+                    howItWorks: 'High-frequency switching transistors and Japanese bulk capacitors regulate voltage within ±1% even during sudden GPU power spikes.',
+                    diveTarget: 'vrm',
+                    diveText: 'TRACE POWER TO MOTHERBOARD VRM',
+                    camPos: new THREE.Vector3(1.6, 1.8, 4.4),
+                    camTarget: new THREE.Vector3(3.6, 0.75, -0.5)
+                },
+
+                // --- TIER 3: INTERNAL BOARDS & EXPANSION CARDS ---
+                {
+                    id: 'motherboard',
+                    name: 'Z790 / X670E ATX Motherboard',
+                    tier: 3,
+                    tierLabel: 'TIER 3 // INTERNAL PCB',
+                    physicalScale: '305 × 244 mm (8-Layer PCB)',
+                    analogy: 'The Central Nervous System & City Grid',
+                    accent: '#00f3ff',
+                    interface: 'PCIe 5.0 / DDR5 / USB4 / SATA',
+                    role: 'High-Speed System Interconnect',
+                    description: 'An 8-layer fiberglass printed circuit board with microscopic etched copper traces linking the CPU, RAM, GPU, NVMe SSD, and rear I/O ports.',
+                    howItWorks: 'Precision-matched trace lengths ensure billions of parallel electrical bits arrive at the exact same picosecond.',
+                    diveTarget: 'vrm',
+                    diveText: 'ZOOM INTO VRM & BIOS CHIP',
+                    camPos: new THREE.Vector3(1.2, 3.1, 3.8),
+                    camTarget: new THREE.Vector3(3.85, 2.3, 0.0)
+                },
+                {
+                    id: 'gpu',
+                    name: 'RTX Triple-Fan Graphics Card',
+                    tier: 3,
+                    tierLabel: 'TIER 3 // INTERNAL EXPANSION',
+                    physicalScale: '325 mm (16,384 CUDA Cores)',
+                    analogy: 'The Parallel 3D & AI Supercomputer',
+                    accent: '#b537f2',
+                    interface: 'PCIe 5.0 x16 + 16-Pin 12VHPWR',
+                    role: 'Real-Time Ray Tracing & AI Rendering',
+                    description: 'Contains its own dedicated GPU processor die, 24GB of GDDR6X VRAM, copper heatpipes, and 3 axial fans to render millions of pixels every frame.',
+                    howItWorks: 'Receives 3D geometry commands from the CPU over PCIe x16, shades millions of triangles in parallel, and outputs frames via DisplayPort.',
+                    diveTarget: 'cpu_die',
+                    diveText: 'DIVE INSIDE: SILICON DIE & CORES',
+                    camPos: new THREE.Vector3(1.1, 2.3, 3.9),
+                    camTarget: new THREE.Vector3(3.4, 1.75, 0.25)
+                },
+                {
+                    id: 'ram',
+                    name: '2× 32GB DDR5 RGB Memory DIMMs',
+                    tier: 3,
+                    tierLabel: 'TIER 3 // VOLATILE MEMORY',
+                    physicalScale: '133 × 34 mm (6400 MT/s)',
+                    analogy: 'Your Active Desk Workspace',
+                    accent: '#00ff88',
+                    interface: '288-Pin Dual-Channel DDR5',
+                    role: 'Ultra-Fast Working Memory',
+                    description: 'Holds active apps, textures, and code currently being processed by the CPU. Volatile: requires continuous power and clears completely on shutdown.',
+                    howItWorks: 'Dual 32-bit sub-channels per stick deliver ~100 GB/s of memory bandwidth directly to the CPU integrated memory controller.',
+                    diveTarget: 'dram_cells',
+                    diveText: 'ZOOM INSIDE: DRAM CAPACITOR CELLS',
+                    camPos: new THREE.Vector3(1.5, 3.1, 3.2),
+                    camTarget: new THREE.Vector3(3.65, 2.55, 0.62)
+                },
+                {
+                    id: 'nvme',
+                    name: '2TB PCIe 5.0 NVMe M.2 SSD',
+                    tier: 3,
+                    tierLabel: 'TIER 3 // SOLID-STATE STORAGE',
+                    physicalScale: '22 × 80 mm (14,500 MB/s)',
+                    analogy: 'The Permanent High-Speed Library',
+                    accent: '#f43f5e',
+                    interface: 'M.2 Key-M (4× PCIe 5.0 Lanes)',
+                    role: 'Non-Volatile Permanent Storage',
+                    description: 'Stores Windows/Linux, games, and files permanently without moving parts. Uses a multi-core flash controller, DRAM cache, and 3D NAND chips.',
+                    howItWorks: 'Speaks the NVMe protocol directly over 4 dedicated PCIe lanes to the CPU, eliminating legacy SATA bottlenecks.',
+                    diveTarget: 'nand_flash',
+                    diveText: 'ZOOM INSIDE: 3D NAND FLASH LAYERS',
+                    camPos: new THREE.Vector3(1.5, 2.5, 3.3),
+                    camTarget: new THREE.Vector3(3.65, 2.1, 0.2)
+                },
+                {
+                    id: 'vrm',
+                    name: '18-Phase VRM & UEFI BIOS Chip',
+                    tier: 3,
+                    tierLabel: 'TIER 3 // BOARD POWER & FIRMWARE',
+                    physicalScale: '90A Smart Power Stages + 32MB Flash',
+                    analogy: 'Precision Voltage Step-Down & Boot Brain',
+                    accent: '#ffb700',
+                    interface: '8-Pin EPS 12V → 1.15V Vcore',
+                    role: 'CPU Power Delivery & Boot Firmware',
+                    description: 'VRMs convert 12V down to ~1.15V at hundreds of amps for the CPU, while the SPI BIOS chip stores the UEFI firmware that initializes hardware at power-on.',
+                    howItWorks: 'An interleaved PWM controller fires 18 MOSFET power stages in rapid sequence through ferrite chokes to keep CPU voltage rock-steady.',
+                    diveTarget: 'transistors',
+                    diveText: 'ZOOM IN: MOSFET TRANSISTORS',
+                    camPos: new THREE.Vector3(1.6, 3.3, 3.2),
+                    camTarget: new THREE.Vector3(3.82, 2.85, -0.35)
+                },
+
+                // --- TIER 4: MICRO SILICON & NANOMETER TRANSISTORS ---
+                {
+                    id: 'cpu_ihs',
+                    name: 'CPU Processor & Copper IHS Lid',
+                    tier: 4,
+                    tierLabel: 'TIER 4 // MICRO PACKAGING',
+                    physicalScale: '45 × 45 mm (1,718 Gold Pads)',
+                    analogy: 'The Brain Inside Its Protective Armor',
+                    accent: '#00f3ff',
+                    interface: 'LGA Gold Land Grid Array',
+                    role: 'Central Processing Unit Package',
+                    description: 'Houses the fragile nanometer silicon die beneath a nickel-plated copper Integrated Heat Spreader (IHS) soldered with indium metal.',
+                    howItWorks: '1,718 gold-plated contacts underneath route power, DDR5 memory buses, and PCIe lanes into the organic substrate.',
+                    diveTarget: 'cpu_die',
+                    diveText: 'DELID CPU: EXPOSE SILICON DIE',
+                    camPos: new THREE.Vector3(1.9, 3.1, 2.6),
+                    camTarget: new THREE.Vector3(3.45, 2.6, 0.12)
+                },
+                {
+                    id: 'cpu_die',
+                    name: 'Bare Silicon Die (Cores & L3 Cache)',
+                    tier: 4,
+                    tierLabel: 'TIER 4 // NANOMETER SILICON DIE',
+                    physicalScale: '~257 mm² (3nm EUV Lithography)',
+                    analogy: 'The Microscopic City of 50 Billion Switches',
+                    accent: '#ffb700',
+                    interface: 'High-Speed Ring Bus / Fabric',
+                    role: 'ALU Math, Control Units & SRAM Cache',
+                    description: 'Etched onto ultra-pure monocrystalline silicon using Extreme Ultraviolet (EUV) light. Contains Performance Cores, Efficiency Cores, and shared L3 Cache.',
+                    howItWorks: 'Executes billions of fetch-decode-execute instruction cycles every second at 5.5+ GHz.',
+                    diveTarget: 'transistors',
+                    diveText: 'ZOOM 1,000,000×: 3NM TRANSISTORS',
+                    camPos: new THREE.Vector3(1.8, 3.0, 2.4),
+                    camTarget: new THREE.Vector3(3.25, 2.6, 0.12)
+                },
+                {
+                    id: 'dram_cells',
+                    name: 'DRAM 1T1C Capacitor Cells',
+                    tier: 4,
+                    tierLabel: 'TIER 4 // MICRO MEMORY SILICON',
+                    physicalScale: '10 Nanometers per Bit Cell',
+                    analogy: 'Billions of Microscopic Charge Buckets',
+                    accent: '#00ff88',
+                    interface: 'Wordline / Bitline Matrix',
+                    role: '1-Transistor + 1-Capacitor Bit Storage',
+                    description: 'Each bit (1 or 0) in RAM is stored as electrical charge inside a microscopic trench capacitor gated by a single access transistor.',
+                    howItWorks: 'Because capacitors leak electrons in ~64ms, sense amplifiers read and recharge every row thousands of times per second.',
+                    diveTarget: 'transistors',
+                    diveText: 'INSPECT CMOS TRANSISTOR GATE',
+                    camPos: new THREE.Vector3(1.8, 3.0, 2.6),
+                    camTarget: new THREE.Vector3(3.35, 2.55, 0.62)
+                },
+                {
+                    id: 'nand_flash',
+                    name: '232-Layer 3D NAND Charge Traps',
+                    tier: 4,
+                    tierLabel: 'TIER 4 // QUANTUM TUNNELING SILICON',
+                    physicalScale: '232 Vertical Silicon Tiers',
+                    analogy: 'Skyscrapers of Trapped Electrons',
+                    accent: '#f43f5e',
+                    interface: 'Vertical Channel Strings',
+                    role: 'Non-Volatile Electron Storage',
+                    description: 'Uses high voltage to push electrons through an oxide barrier via quantum tunneling into an insulated charge-trap nitride layer where they stay for years.',
+                    howItWorks: 'By measuring exact threshold voltages, each cell stores 3 bits (TLC: 8 voltage levels) or 4 bits (QLC: 16 voltage levels).',
+                    diveTarget: 'transistors',
+                    diveText: 'INSPECT FINFET TRANSISTORS',
+                    camPos: new THREE.Vector3(1.8, 2.4, 2.7),
+                    camTarget: new THREE.Vector3(3.35, 2.1, 0.2)
+                },
+                {
+                    id: 'transistors',
+                    name: '3nm FinFET / GAA Transistors',
+                    tier: 4,
+                    tierLabel: 'TIER 4 // ATOMIC SILICON LEVEL',
+                    physicalScale: '3 Nanometers (~15 Silicon Atoms)',
+                    analogy: 'Atomic Light Switches Creating 1s & 0s',
+                    accent: '#b537f2',
+                    interface: 'Source • Gate • Drain Channels',
+                    role: 'Binary Boolean Logic Gates',
+                    description: 'The fundamental building block of modern civilization. A metal Gate wraps completely around nanometer silicon nanosheets to control electron flow.',
+                    howItWorks: 'Voltage on the Gate opens a conductive channel between Source and Drain (1 = ON, 0 = OFF). Billions combined form CPUs, GPUs, and AI.',
+                    diveTarget: 'monitor',
+                    diveText: 'ZOOM BACK OUT: FULL WORKSTATION',
+                    camPos: new THREE.Vector3(1.75, 2.95, 2.2),
+                    camTarget: new THREE.Vector3(3.05, 2.6, 0.12)
+                }
+            ];
+
+            // =========================================================================
+            // 2. QUIZ QUESTION BANK
+            // =========================================================================
+            const QUIZ_QUESTIONS = [
+                {
+                    question: 'Click the output peripheral on the desk that receives DisplayPort video packets from the GPU to display live pixels.',
+                    targetId: 'monitor',
+                    hint: 'The wide curved screen right in the center of the desk!'
+                },
+                {
+                    question: 'Click the input peripheral that scans mechanical switches 1,000 times per second and sends USB scan codes.',
+                    targetId: 'keyboard',
+                    hint: 'The 75% mechanical keyboard with glowing keycaps on the desk mat.'
+                },
+                {
+                    question: 'Click the component inside the tower that converts 120V/240V AC wall electricity into regulated 12V, 5V, and 3.3V DC power.',
+                    targetId: 'psu',
+                    hint: 'Located in the bottom-rear basement of the PC tower.'
+                },
+                {
+                    question: 'Click the parallel 3D & AI rendering expansion card plugged into the PCIe x16 slot with three axial cooling fans.',
+                    targetId: 'gpu',
+                    hint: 'The large horizontal graphics card inside the PC tower.'
+                },
+                {
+                    question: 'Click the volatile memory modules that store active programs while powered on, but wipe clean when shut down.',
+                    targetId: 'ram',
+                    hint: 'The vertical RGB memory sticks seated next to the CPU pump.'
+                },
+                {
+                    question: 'Click the microscopic 3nm semiconductor switch (Source, Gate, Drain) that flips between binary 1s and 0s.',
+                    targetId: 'transistors',
+                    hint: 'Switch to Tier 4 (Micro Silicon) to inspect the nanometer silicon!'
+                }
+            ];
+
+            // =========================================================================
+            // 3. STATE MANAGEMENT & LIVE MONITOR OS ENGINE
+            // =========================================================================
+            const state = {
+                activeTier: 1,
+                selectedId: 'monitor',
+                hoveredId: null,
+                explodeFactor: 0.0,
+                targetExplode: 0.0,
+                showSignals: true,
+                monitorApp: 'terminal', // 'terminal' | 'sysmon' | 'code'
+
+                // Camera smooth transition target
+                camLerpActive: false,
+                targetCamPos: new THREE.Vector3(-0.2, 4.4, 8.8),
+                targetLookAt: new THREE.Vector3(-0.4, 1.8, 0.2),
+
+                // Live Monitor Screen Interaction State
+                virtualCursor: { x: 0.52, y: 0.48, clicking: 0 },
+                typedLines: [
+                    'cyber-rig@arch:~$ neofetch --hardware',
+                    'CPU: Quantum-Core i9-14900K (24 Cores @ 5.8GHz)',
+                    'GPU: RTX 4090 24GB GDDR6X [DP 2.1 ACTIVE]',
+                    'RAM: 64GB DDR5-6400 CL30 Dual-Channel',
+                    'SSD: 2TB PCIe Gen5 NVMe (14,500 MB/s)',
+                    'STATUS: Type any keys on your keyboard!'
+                ],
+                currentInputLine: '',
+                lastKeyName: 'NONE',
+                telemetryHistory: Array.from({ length: 28 }, (_, i) => 35 + Math.sin(i * 0.4) * 18),
+
+                // Quiz State
+                quizActive: false,
+                quizIndex: 0,
+                quizScore: 0,
+                quizAttempts: 0,
+                quizAnsweredCurrent: false
+            };
+
+            // =========================================================================
+            // 4. PROCEDURAL HIGH-RES CANVAS TEXTURES (PCB, SILICON DIE, KEYCAPS, MONITOR)
+            // =========================================================================
+            // 4A. Live Interactive Monitor Screen CanvasTexture (1024x576)
+            const monitorCanvas = document.createElement('canvas');
+            monitorCanvas.width = 1024;
+            monitorCanvas.height = 576;
+            const mCtx = monitorCanvas.getContext('2d');
+            const monitorTexture = new THREE.CanvasTexture(monitorCanvas);
+            monitorTexture.anisotropy = 4;
+
+            function updateMonitorScreen(timeSec) {
+                const w = monitorCanvas.width;
+                const h = monitorCanvas.height;
+
+                // Deep Cyber OS Wallpaper
+                const bg = mCtx.createLinearGradient(0, 0, w, h);
+                bg.addColorStop(0, '#071124');
+                bg.addColorStop(0.5, '#0b1936');
+                bg.addColorStop(1, '#120b29');
+                mCtx.fillStyle = bg;
+                mCtx.fillRect(0, 0, w, h);
+
+                // Subtle hexagonal / grid wallpaper pattern
+                mCtx.strokeStyle = 'rgba(0, 243, 255, 0.07)';
+                mCtx.lineWidth = 1;
+                for (let x = 0; x < w; x += 48) {
+                    mCtx.beginPath(); mCtx.moveTo(x, 0); mCtx.lineTo(x, h); mCtx.stroke();
+                }
+                for (let y = 0; y < h; y += 48) {
+                    mCtx.beginPath(); mCtx.moveTo(0, y); mCtx.lineTo(w, y); mCtx.stroke();
+                }
+
+                // Top OS Status Bar
+                mCtx.fillStyle = 'rgba(4, 8, 18, 0.88)';
+                mCtx.fillRect(0, 0, w, 34);
+                mCtx.fillStyle = '#00f3ff';
+                mCtx.font = 'bold 15px "JetBrains Mono", monospace';
+                mCtx.fillText('◆ CYBER-OS v4.2 // REAL-TIME HARDWARE LINK', 18, 22);
+
+                const clockStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                mCtx.fillStyle = '#e2e8f0';
+                mCtx.fillText(`CPU 41°C | GPU 48°C | ${clockStr}`, w - 310, 22);
+
+                // Main Active Application Window
+                const winX = 46, winY = 54, winW = w - 92, winH = h - 118;
+                mCtx.fillStyle = 'rgba(6, 11, 25, 0.92)';
+                mCtx.strokeStyle = '#00f3ff';
+                mCtx.lineWidth = 2;
+                mCtx.beginPath();
+                mCtx.roundRect(winX, winY, winW, winH, 14);
+                mCtx.fill();
+                mCtx.stroke();
+
+                // Window Titlebar
+                mCtx.fillStyle = 'rgba(0, 243, 255, 0.14)';
+                mCtx.fillRect(winX + 2, winY + 2, winW - 4, 34);
+                // Traffic light dots
+                ['#ff5f56', '#ffbd2e', '#27c93f'].forEach((c, idx) => {
+                    mCtx.fillStyle = c;
+                    mCtx.beginPath();
+                    mCtx.arc(winX + 22 + idx * 20, winY + 19, 6, 0, Math.PI * 2);
+                    mCtx.fill();
+                });
+
+                const titles = {
+                    terminal: 'BASH TERMINAL — LIVE USB KEYBOARD INPUT STREAM',
+                    sysmon: 'HARDWARE TELEMETRY — CPU / GPU / RAM BUS LOAD',
+                    code: 'SILICON_KERNEL.C — COMPILING 3NM INSTRUCTIONS'
+                };
+                mCtx.fillStyle = '#ffffff';
+                mCtx.font = 'bold 14px "JetBrains Mono", monospace';
+                mCtx.fillText(titles[state.monitorApp], winX + 95, winY + 24);
+
+                if (state.monitorApp === 'terminal') {
+                    // Render Live Terminal History + User's Live Typed Buffer
+                    mCtx.font = '17px "JetBrains Mono", monospace';
+                    const startY = winY + 68;
+                    const visibleLines = state.typedLines.slice(-11);
+                    visibleLines.forEach((line, idx) => {
+                        mCtx.fillStyle = line.startsWith('cyber-rig@') ? '#00ff88' : '#cbd5e1';
+                        mCtx.fillText(line, winX + 24, startY + idx * 30);
+                    });
+
+                    // Active Prompt Line with Blinking Cursor
+                    const promptY = startY + visibleLines.length * 30;
+                    const cursorBlink = Math.floor(timeSec * 2.5) % 2 === 0 ? '█' : '';
+                    mCtx.fillStyle = '#00f3ff';
+                    mCtx.fillText(`cyber-rig@arch:~$ ${state.currentInputLine}${cursorBlink}`, winX + 24, promptY);
+
+                    // Bottom Keystroke Telemetry Strip inside Window
+                    mCtx.fillStyle = 'rgba(255, 183, 0, 0.15)';
+                    mCtx.fillRect(winX + 20, winY + winH - 46, winW - 40, 32);
+                    mCtx.fillStyle = '#ffb700';
+                    mCtx.font = 'bold 14px "JetBrains Mono", monospace';
+                    mCtx.fillText(`LAST HID INTERRUPT: [${state.lastKeyName}]  |  POLLING: 1000Hz USB-C  |  DP LINK: 240Hz`, winX + 34, winY + winH - 25);
+
+                } else if (state.monitorApp === 'sysmon') {
+                    // Live Animated CPU / GPU / RAM Load Bars & Waveforms
+                    const metrics = [
+                        { label: 'CPU CORE COMPLEX (5.8 GHz)', val: 42 + Math.sin(timeSec * 3) * 18, color: '#00f3ff' },
+                        { label: 'RTX GPU SHADERS (2.8 GHz)', val: 68 + Math.cos(timeSec * 2.2) * 15, color: '#b537f2' },
+                        { label: 'DDR5-6400 BANDWIDTH', val: 54 + Math.sin(timeSec * 1.7) * 10, color: '#00ff88' },
+                        { label: 'PCIE 5.0 NVME THROUGHPUT', val: 28 + Math.abs(Math.sin(timeSec * 4)) * 35, color: '#ffb700' }
+                    ];
+
+                    metrics.forEach((m, i) => {
+                        const my = winY + 68 + i * 74;
+                        mCtx.fillStyle = '#e2e8f0';
+                        mCtx.font = 'bold 15px "JetBrains Mono", monospace';
+                        mCtx.fillText(`${m.label}: ${Math.round(m.val)}%`, winX + 26, my);
+
+                        mCtx.fillStyle = 'rgba(255,255,255,0.08)';
+                        mCtx.fillRect(winX + 26, my + 12, winW - 52, 22);
+                        mCtx.fillStyle = m.color;
+                        mCtx.fillRect(winX + 26, my + 12, (winW - 52) * (m.val / 100), 22);
+                    });
+
+                } else {
+                    // Live C++ / Assembly Silicon Code View
+                    const codeSnippet = [
+                        '#include <silicon/finfet_3nm.h>',
+                        '',
+                        'void execute_instruction_cycle(uint64_t opcode) {',
+                        '    // Fetch from L1 Instruction Cache (32KB SRAM)',
+                        '    auto decoded = alu_decode_pipeline(opcode);',
+                        '    // Switch 50,000,000,000 FinFET transistors @ 5.8GHz',
+                        '    vrm_regulate_core_voltage(1.15f);',
+                        '    pcie5_dma_transfer(GPU_FRAMEBUFFER, decoded);',
+                        '}',
+                        `// Live User Buffer: "${state.currentInputLine || 'READY'}"`
+                    ];
+                    mCtx.font = '16px "JetBrains Mono", monospace';
+                    codeSnippet.forEach((line, idx) => {
+                        mCtx.fillStyle = line.trim().startsWith('//') ? '#64748b' : (line.includes('void') || line.includes('#include') ? '#b537f2' : '#00f3ff');
+                        mCtx.fillText(line, winX + 28, winY + 70 + idx * 31);
+                    });
+                }
+
+                // Bottom OS Dock Bar
+                mCtx.fillStyle = 'rgba(10, 16, 34, 0.92)';
+                mCtx.beginPath();
+                mCtx.roundRect(w * 0.5 - 190, h - 50, 380, 38, 12);
+                mCtx.fill();
+                ['#00f3ff', '#00ff88', '#b537f2', '#ffb700', '#f43f5e'].forEach((c, idx) => {
+                    mCtx.fillStyle = c;
+                    mCtx.beginPath();
+                    mCtx.roundRect(w * 0.5 - 160 + idx * 72, h - 43, 24, 24, 6);
+                    mCtx.fill();
+                });
+
+                // Render Virtual Mouse Cursor on Monitor Screen
+                const cx = state.virtualCursor.x * w;
+                const cy = state.virtualCursor.y * h;
+                if (state.virtualCursor.clicking > 0) {
+                    mCtx.strokeStyle = '#00f3ff';
+                    mCtx.lineWidth = 3;
+                    mCtx.beginPath();
+                    mCtx.arc(cx, cy, 24 * (1 - state.virtualCursor.clicking), 0, Math.PI * 2);
+                    mCtx.stroke();
+                    state.virtualCursor.clicking = Math.max(0, state.virtualCursor.clicking - 0.06);
+                }
+
+                mCtx.fillStyle = '#ffffff';
+                mCtx.strokeStyle = '#000000';
+                mCtx.lineWidth = 2;
+                mCtx.beginPath();
+                mCtx.moveTo(cx, cy);
+                mCtx.lineTo(cx, cy + 24);
+                mCtx.lineTo(cx + 7, cy + 18);
+                mCtx.lineTo(cx + 17, cy + 18);
+                mCtx.closePath();
+                mCtx.fill();
+                mCtx.stroke();
+
+                monitorTexture.needsUpdate = true;
+            }
+
+            // 4B. Procedural Motherboard PCB Trace Texture
+            function createMotherboardTexture() {
+                const c = document.createElement('canvas');
+                c.width = 512; c.height = 512;
+                const g = c.getContext('2d');
+                g.fillStyle = '#0b101b';
+                g.fillRect(0, 0, 512, 512);
+
+                // Copper & Cyan Bus Traces
+                g.strokeStyle = 'rgba(0, 243, 255, 0.25)';
+                g.lineWidth = 2;
+                for (let i = 0; i < 45; i++) {
+                    const x = (i * 19) % 480 + 16;
+                    g.beginPath();
+                    g.moveTo(x, 20);
+                    g.lineTo(x, 180);
+                    g.lineTo(x + 35, 215);
+                    g.lineTo(x + 35, 480);
+                    g.stroke();
+                }
+                // Gold Vias & Solder Pads
+                g.fillStyle = '#d4af37';
+                for (let i = 0; i < 90; i++) {
+                    g.beginPath();
+                    g.arc((i * 53) % 490 + 10, (i * 97) % 490 + 10, 2.5, 0, Math.PI * 2);
+                    g.fill();
+                }
+                const tex = new THREE.CanvasTexture(c);
+                tex.anisotropy = 4;
+                return tex;
+            }
+
+            // 4C. Procedural Silicon Die Lithography Texture
+            function createSiliconDieTexture() {
+                const c = document.createElement('canvas');
+                c.width = 512; c.height = 512;
+                const g = c.getContext('2d');
+                const grad = g.createLinearGradient(0, 0, 512, 512);
+                grad.addColorStop(0, '#0f172a');
+                grad.addColorStop(0.5, '#1e1b4b');
+                grad.addColorStop(1, '#083344');
+                g.fillStyle = grad;
+                g.fillRect(0, 0, 512, 512);
+
+                // 8 Performance Cores Grid
+                for (let row = 0; row < 2; row++) {
+                    for (let col = 0; col < 4; col++) {
+                        const x = 36 + col * 114;
+                        const y = 36 + row * 145;
+                        g.fillStyle = 'rgba(0, 243, 255, 0.25)';
+                        g.strokeStyle = '#00f3ff';
+                        g.lineWidth = 3;
+                        g.fillRect(x, y, 96, 120);
+                        g.strokeRect(x, y, 96, 120);
+
+                        // Sub-blocks (ALU / L2 Cache)
+                        g.fillStyle = 'rgba(255, 183, 0, 0.35)';
+                        g.fillRect(x + 10, y + 12, 76, 40);
+                    }
+                }
+                // Shared L3 SRAM Cache Strip at bottom
+                g.fillStyle = 'rgba(181, 55, 242, 0.35)';
+                g.strokeStyle = '#b537f2';
+                g.fillRect(36, 340, 440, 130);
+                g.strokeRect(36, 340, 440, 130);
+
+                return new THREE.CanvasTexture(c);
+            }
+
+            // 4D. Keycap Legend CanvasTexture Generator
+            function createKeycapTexture(label, isAccent = false) {
+                const c = document.createElement('canvas');
+                c.width = 128; c.height = 128;
+                const g = c.getContext('2d');
+                g.fillStyle = isAccent ? '#0e7490' : '#161b28';
+                g.fillRect(0, 0, 128, 128);
+                g.strokeStyle = isAccent ? '#00f3ff' : 'rgba(255,255,255,0.12)';
+                g.lineWidth = 6;
+                g.strokeRect(6, 6, 116, 116);
+
+                g.fillStyle = isAccent ? '#ffffff' : '#e2e8f0';
+                g.font = label.length > 2 ? 'bold 24px "JetBrains Mono", monospace' : 'bold 38px "JetBrains Mono", monospace';
+                g.textAlign = 'center';
+                g.textBaseline = 'middle';
+                g.fillText(label, 64, 64);
+                return new THREE.CanvasTexture(c);
+            }
+
+            // =========================================================================
+            // 5. THREE.JS SCENE, LIGHTING & PHOTOREALISTIC WORKSTATION BUILDER
+            // =========================================================================
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color('#05070e');
+            scene.fog = new THREE.FogExp2('#05070e', 0.032);
+
+            const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.copy(state.targetCamPos);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.18;
+            container.appendChild(renderer.domElement);
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.maxPolarAngle = Math.PI * 0.49;
+            controls.minDistance = 1.1;
+            controls.maxDistance = 18;
+            controls.target.copy(state.targetLookAt);
+
+            // Cancel smooth camera lerp if user manually grabs OrbitControls
+            controls.addEventListener('start', () => {
+                state.camLerpActive = false;
+            });
+
+            // Studio Three-Point + Cyberpunk Rim Lighting
+            const ambientLight = new THREE.AmbientLight(0x8fa8c8, 0.65);
+            scene.add(ambientLight);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+            keyLight.position.set(5, 10, 7);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.set(2048, 2048);
+            keyLight.shadow.camera.near = 1;
+            keyLight.shadow.camera.far = 25;
+            keyLight.shadow.camera.left = -8;
+            keyLight.shadow.camera.right = 8;
+            keyLight.shadow.camera.top = 8;
+            keyLight.shadow.camera.bottom = -8;
+            scene.add(keyLight);
+
+            const cyanRimLight = new THREE.PointLight(0x00f3ff, 1.6, 14);
+            cyanRimLight.position.set(-4.5, 4.2, -2.5);
+            scene.add(cyanRimLight);
+
+            const purpleRimLight = new THREE.PointLight(0xb537f2, 1.4, 14);
+            purpleRimLight.position.set(5.5, 3.8, 2.0);
+            scene.add(purpleRimLight);
+
+            // Interior PC Case Illumination
+            const pcInteriorLight = new THREE.PointLight(0x00f3ff, 1.3, 4.5);
+            pcInteriorLight.position.set(3.4, 2.2, 0.3);
+            scene.add(pcInteriorLight);
+
+            // Shared PBR Materials
+            const matDarkMetal = new THREE.MeshStandardMaterial({ color: 0x111622, metalness: 0.82, roughness: 0.28 });
+            const matBrushedAlum = new THREE.MeshStandardMaterial({ color: 0x2a3344, metalness: 0.88, roughness: 0.22 });
+            const matCopper = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.92, roughness: 0.18 });
+            const matGold = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.95, roughness: 0.15 });
+            const matCyanGlow = new THREE.MeshStandardMaterial({ color: 0x00f3ff, emissive: 0x00f3ff, emissiveIntensity: 1.4, roughness: 0.2 });
+            const matPurpleGlow = new THREE.MeshStandardMaterial({ color: 0xb537f2, emissive: 0xb537f2, emissiveIntensity: 1.3, roughness: 0.2 });
+            const matEmeraldGlow = new THREE.MeshStandardMaterial({ color: 0x00ff88, emissive: 0x00ff88, emissiveIntensity: 1.2, roughness: 0.2 });
+
+            // Registry of Interactive Component Groups (for Raycasting + Exploded View)
+            const componentGroups = {};
+            const interactiveMeshes = [];
+
+            function registerComponent(id, group, basePos, explodeOffset) {
+                group.position.copy(basePos);
+                scene.add(group);
+                componentGroups[id] = {
+                    id,
+                    group,
+                    basePos: basePos.clone(),
+                    explodeOffset: explodeOffset.clone()
+                };
+                group.traverse(child => {
+                    if (child.isMesh) {
+                        child.userData.compId = id;
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                        interactiveMeshes.push(child);
+                    }
+                });
+            }
+
+            // =========================================================================
+            // 6. BUILD DESK SURFACE, MONITOR, MECHANICAL KEYBOARD, MOUSE & SPEAKERS
+            // =========================================================================
+            // 6A. Studio Desk & Extended RGB Stitched Desk Mat
+            const deskMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(13.5, 0.32, 6.2),
+                new THREE.MeshStandardMaterial({ color: 0x0c101a, metalness: 0.2, roughness: 0.65 })
+            );
+            deskMesh.position.set(-0.3, -0.16, 0.4);
+            deskMesh.receiveShadow = true;
+            scene.add(deskMesh);
+
+            // Subtle Blueprint Floor Grid under Desk
+            const gridHelper = new THREE.GridHelper(24, 36, 0x00f3ff, 0x111a2e);
+            gridHelper.position.y = -0.33;
+            gridHelper.material.transparent = true;
+            gridHelper.material.opacity = 0.28;
+            scene.add(gridHelper);
+
+            // Large XL Desk Mat + Glowing Cyan Edge Trim
+            const deskMat = new THREE.Mesh(
+                new THREE.BoxGeometry(6.4, 0.04, 2.7),
+                new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.88, metalness: 0.05 })
+            );
+            deskMat.position.set(-1.35, 0.02, 1.85);
+            deskMat.receiveShadow = true;
+            scene.add(deskMat);
+
+            const matGlowBorder = new THREE.Mesh(
+                new THREE.BoxGeometry(6.46, 0.025, 2.76),
+                matCyanGlow
+            );
+            matGlowBorder.position.set(-1.35, 0.015, 1.85);
+            scene.add(matGlowBorder);
+
+            // 6B. Interactive 3D Monitor (with live CanvasTexture display!)
+            const monitorGroup = new THREE.Group();
+            // Heavy V-Base & Articulated Stand Neck
+            const monBase = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.9), matDarkMetal);
+            monBase.position.set(0, 0.04, 0);
+            monitorGroup.add(monBase);
+
+            const monNeck = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.1, 0.18), matBrushedAlum);
+            monNeck.position.set(0, 1.05, -0.22);
+            monNeck.rotation.x = -0.08;
+            monitorGroup.add(monNeck);
+
+            // Monitor Chassis Bezel & Rear RGB Ring
+            const panelW = 4.6, panelH = 2.62;
+            const monHousing = new THREE.Mesh(new THREE.BoxGeometry(panelW + 0.16, panelH + 0.16, 0.14), matDarkMetal);
+            monHousing.position.set(0, 2.35, 0.02);
+            monitorGroup.add(monHousing);
+
+            const monRearGlow = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.54, 32), matCyanGlow);
+            monRearGlow.position.set(0, 2.35, -0.06);
+            monRearGlow.rotation.y = Math.PI;
+            monitorGroup.add(monRearGlow);
+
+            // Live Screen Plane
+            const screenMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(panelW, panelH),
+                new THREE.MeshBasicMaterial({ map: monitorTexture })
+            );
+            screenMesh.position.set(0, 2.35, 0.095);
+            monitorGroup.add(screenMesh);
+
+            registerComponent('monitor', monitorGroup, new THREE.Vector3(-2.1, 0, -0.75), new THREE.Vector3(-0.3, 0.25, -0.5));
+
+            // 6C. Detailed 75% Mechanical Keyboard with Individual Sculpted 3D Keycaps
+            const keyboardGroup = new THREE.Group();
+            const kbW = 3.15, kbD = 1.25;
+            const kbChassis = new THREE.Mesh(new THREE.BoxGeometry(kbW, 0.14, kbD), matBrushedAlum);
+            kbChassis.position.set(0, 0.07, 0);
+            kbChassis.rotation.x = 0.06;
+            keyboardGroup.add(kbChassis);
+
+            // RGB Underglow Strip around keyboard base
+            const kbRgb = new THREE.Mesh(new THREE.BoxGeometry(kbW + 0.04, 0.04, kbD + 0.04), matEmeraldGlow);
+            kbRgb.position.set(0, 0.03, 0);
+            kbRgb.rotation.x = 0.06;
+            keyboardGroup.add(kbRgb);
+
+            // Build 5 Rows of Individual Keycaps + Map Key Codes for Live Typing Animation
+            const keyRows = [
+                ['ESC', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'DEL'],
+                ['TAB', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']', '\\'],
+                ['CAP', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'", 'ENT'],
+                ['SHF', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/', 'UP'],
+                ['CTL', 'WIN', 'ALT', 'SPACE', 'ALT', 'FN', 'LT', 'DN', 'RT']
+            ];
+
+            const keyMeshes = {};
+            const keySize = 0.185;
+            const keyGap = 0.024;
+
+            keyRows.forEach((row, rIdx) => {
+                let cursorX = -kbW * 0.5 + 0.16;
+                const rowZ = -kbD * 0.5 + 0.18 + rIdx * (keySize + keyGap);
+
+                row.forEach(label => {
+                    let wMult = 1.0;
+                    if (label === 'DEL' || label === 'TAB' || label === 'CAP' || label === 'SHF') wMult = 1.45;
+                    else if (label === 'ENT') wMult = 1.75;
+                    else if (label === 'SPACE') wMult = 5.4;
+                    else if (label === 'CTL' || label === 'ALT') wMult = 1.2;
+
+                    const capW = keySize * wMult;
+                    const isAccent = (label === 'ESC' || label === 'ENT' || label === 'SPACE');
+                    const capMat = [
+                        matDarkMetal, matDarkMetal,
+                        new THREE.MeshStandardMaterial({ map: createKeycapTexture(label, isAccent), roughness: 0.4 }),
+                        matDarkMetal, matDarkMetal, matDarkMetal
+                    ];
+
+                    const keyMesh = new THREE.Mesh(new THREE.BoxGeometry(capW, 0.09, keySize), capMat);
+                    const baseY = 0.165 - rIdx * 0.011;
+                    keyMesh.position.set(cursorX + capW * 0.5, baseY, rowZ);
+                    keyMesh.rotation.x = 0.06;
+                    keyMesh.userData.baseY = baseY;
+                    keyMesh.userData.pressDepth = 0;
+                    keyMesh.userData.keyLabel = label;
+
+                    keyboardGroup.add(keyMesh);
+                    keyMeshes[label] = keyMesh;
+
+                    cursorX += capW + keyGap;
+                });
+            });
+
+            registerComponent('keyboard', keyboardGroup, new THREE.Vector3(-2.15, 0.04, 2.05), new THREE.Vector3(-0.2, 0.35, 0.55));
+
+            // 6D. Ergonomic Wireless Gaming Mouse
+            const mouseGroup = new THREE.Group();
+            const mouseBody = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.24, 0.98), matDarkMetal);
+            mouseBody.position.set(0, 0.12, 0);
+            mouseGroup.add(mouseBody);
+
+            // Sculpted Palm Hump
+            const mousePalm = new THREE.Mesh(
+                new THREE.SphereGeometry(0.32, 20, 16),
+                new THREE.MeshStandardMaterial({ color: 0x161d2e, roughness: 0.35, metalness: 0.3 })
+            );
+            mousePalm.scale.set(0.88, 0.55, 1.35);
+            mousePalm.position.set(0, 0.18, 0.12);
+            mouseGroup.add(mousePalm);
+
+            // Glowing Scroll Wheel & Side RGB Strip
+            const scrollWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 16), matPurpleGlow);
+            scrollWheel.rotation.z = Math.PI * 0.5;
+            scrollWheel.position.set(0, 0.25, -0.24);
+            mouseGroup.add(scrollWheel);
+
+            const mouseRgbStrip = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.03, 0.92), matPurpleGlow);
+            mouseRgbStrip.position.set(0, 0.03, 0);
+            mouseGroup.add(mouseRgbStrip);
+
+            registerComponent('mouse', mouseGroup, new THREE.Vector3(0.35, 0.04, 2.1), new THREE.Vector3(0.25, 0.3, 0.5));
+
+            // 6E. Pair of Studio Monitor Speakers Flanking the Screen
+            const speakersGroup = new THREE.Group();
+            [-4.85, 0.65].forEach(sx => {
+                const cab = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.32, 0.85), matDarkMetal);
+                cab.position.set(sx, 0.66, -0.45);
+                cab.rotation.y = sx < 0 ? 0.22 : -0.22;
+                speakersGroup.add(cab);
+
+                // Kevlar Woofer Cone & Tweeter
+                const woofer = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.08, 24), matCopper);
+                woofer.rotation.x = Math.PI * 0.5;
+                woofer.rotation.z = sx < 0 ? -0.22 : 0.22;
+                woofer.position.set(sx + (sx < 0 ? 0.09 : -0.09), 0.52, -0.02);
+                speakersGroup.add(woofer);
+
+                const tweeterRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 12, 24), matCyanGlow);
+                tweeterRing.rotation.y = sx < 0 ? 0.22 : -0.22;
+                tweeterRing.position.set(sx + (sx < 0 ? 0.09 : -0.09), 1.02, -0.02);
+                speakersGroup.add(tweeterRing);
+            });
+            registerComponent('speakers', speakersGroup, new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.35, 0.2, -0.35));
+
+            // 6F. Braided DisplayPort & Coiled Keyboard Cables
+            const cablesGroup = new THREE.Group();
+            const dpCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-2.1, 1.2, -0.95),
+                new THREE.Vector3(-0.5, 0.25, -1.35),
+                new THREE.Vector3(1.8, 0.25, -1.35),
+                new THREE.Vector3(3.3, 1.55, -1.55)
+            ]);
+            const dpCable = new THREE.Mesh(new THREE.TubeGeometry(dpCurve, 44, 0.032, 10, false), matBrushedAlum);
+            cablesGroup.add(dpCable);
+
+            const usbCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-2.15, 0.14, 1.42),
+                new THREE.Vector3(-1.8, 0.08, 0.65),
+                new THREE.Vector3(0.6, 0.08, -0.6),
+                new THREE.Vector3(3.3, 2.2, -1.55)
+            ]);
+            const usbCable = new THREE.Mesh(new THREE.TubeGeometry(usbCurve, 44, 0.026, 10, false), matCyanGlow);
+            cablesGroup.add(usbCable);
+
+            registerComponent('cables', cablesGroup, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.1, -0.2));
+
+            // =========================================================================
+            // 7. BUILD DETAILED MID-TOWER PC RIG & INTERNAL / MICRO-SILICON COMPONENTS
+            // =========================================================================
+            const RIG_X = 3.55; // Positioned on right side of desk
+
+            // 7A. PC Steel Chassis Frame + PSU Shroud
+            const chassisGroup = new THREE.Group();
+            const cW = 1.95, cH = 3.85, cD = 3.55;
+            // Bottom, Top, Back, Right Side Panel, PSU Basement Shroud
+            const bottomPlate = new THREE.Mesh(new THREE.BoxGeometry(cW, 0.14, cD), matDarkMetal);
+            bottomPlate.position.set(0, 0.07, 0);
+            chassisGroup.add(bottomPlate);
+
+            const topPlate = new THREE.Mesh(new THREE.BoxGeometry(cW, 0.14, cD), matDarkMetal);
+            topPlate.position.set(0, cH - 0.07, 0);
+            chassisGroup.add(topPlate);
+
+            const backPlate = new THREE.Mesh(new THREE.BoxGeometry(cW, cH, 0.12), matDarkMetal);
+            backPlate.position.set(0, cH * 0.5, -cD * 0.5 + 0.06);
+            chassisGroup.add(backPlate);
+
+            const rightSidePlate = new THREE.Mesh(new THREE.BoxGeometry(0.1, cH, cD), matBrushedAlum);
+            rightSidePlate.position.set(cW * 0.5 - 0.05, cH * 0.5, 0);
+            chassisGroup.add(rightSidePlate);
+
+            const psuShroud = new THREE.Mesh(new THREE.BoxGeometry(cW - 0.15, 0.08, cD - 0.2), matBrushedAlum);
+            psuShroud.position.set(-0.04, 1.05, 0);
+            chassisGroup.add(psuShroud);
+
+            registerComponent('chassis', chassisGroup, new THREE.Vector3(RIG_X, 0, -0.2), new THREE.Vector3(0.95, 0, -0.6));
+
+            // 7B. Tempered Glass Left Side Panel
+            const glassGroup = new THREE.Group();
+            const glassMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.05, cH - 0.24, cD - 0.16),
+                new THREE.MeshPhysicalMaterial({
+                    color: 0x88ccff,
+                    transparent: true,
+                    opacity: 0.22,
+                    roughness: 0.08,
+                    metalness: 0.1,
+                    reflectivity: 0.9
+                })
+            );
+            glassGroup.add(glassMesh);
+            registerComponent('glass_panel', glassGroup, new THREE.Vector3(RIG_X - cW * 0.5 + 0.03, cH * 0.5, -0.2), new THREE.Vector3(-2.15, 0.1, 0.85));
+
+            // 7C. 3× Front RGB PWM Intake Fans
+            const fansGroup = new THREE.Group();
+            const fanBlades = [];
+            for (let i = 0; i < 3; i++) {
+                const fy = 0.72 + i * 1.15;
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 14, 32), matEmeraldGlow);
+                ring.position.set(0, fy, 0);
+                fansGroup.add(ring);
+
+                const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 16), matDarkMetal);
+                hub.rotation.x = Math.PI * 0.5;
+                hub.position.set(0, fy, 0);
+                fansGroup.add(hub);
+
+                // Spinning Fan Rotor Group
+                const rotor = new THREE.Group();
+                rotor.position.set(0, fy, 0);
+                for (let b = 0; b < 7; b++) {
+                    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.02), matBrushedAlum);
+                    const angle = (b / 7) * Math.PI * 2;
+                    blade.position.set(Math.cos(angle) * 0.24, Math.sin(angle) * 0.24, 0);
+                    blade.rotation.z = angle + 0.4;
+                    rotor.add(blade);
+                }
+                fansGroup.add(rotor);
+                fanBlades.push(rotor);
+            }
+            registerComponent('fans', fansGroup, new THREE.Vector3(RIG_X, 0, 1.48), new THREE.Vector3(0.4, 0.1, 1.65));
+
+            // 7D. 1000W Modular Power Supply Unit (PSU)
+            const psuGroup = new THREE.Group();
+            const psuBox = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.82, 1.35), matDarkMetal);
+            psuGroup.add(psuBox);
+            const psuGoldBadge = new THREE.Mesh(
+                new THREE.BoxGeometry(0.04, 0.45, 0.95),
+                new THREE.MeshStandardMaterial({ color: 0xffb700, emissive: 0xffb700, emissiveIntensity: 0.45, metalness: 0.8 })
+            );
+            psuGoldBadge.position.set(-0.74, 0, 0);
+            psuGroup.add(psuGoldBadge);
+            registerComponent('psu', psuGroup, new THREE.Vector3(RIG_X + 0.05, 0.55, -1.05), new THREE.Vector3(-1.35, -0.1, -1.1));
+
+            // 7E. ATX Motherboard PCB (with custom procedural PCB trace texture)
+            const moboGroup = new THREE.Group();
+            const moboBoard = new THREE.Mesh(
+                new THREE.BoxGeometry(0.1, 2.35, 1.95),
+                new THREE.MeshStandardMaterial({ map: createMotherboardTexture(), roughness: 0.38, metalness: 0.45 })
+            );
+            moboGroup.add(moboBoard);
+
+            // Chipset Heatsink & CMOS CR2032 Coin Battery
+            const chipset = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.48, 0.55), matBrushedAlum);
+            chipset.position.set(-0.1, -0.62, 0.42);
+            moboGroup.add(chipset);
+
+            const cmosBattery = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 24), matGold);
+            cmosBattery.rotation.z = Math.PI * 0.5;
+            cmosBattery.position.set(-0.08, -0.35, -0.15);
+            moboGroup.add(cmosBattery);
+
+            registerComponent('motherboard', moboGroup, new THREE.Vector3(RIG_X + 0.68, 2.35, -0.18), new THREE.Vector3(0.35, 0.15, -0.25));
+
+            // 7F. 18-Phase VRM Heatsinks & UEFI BIOS Chip
+            const vrmGroup = new THREE.Group();
+            const vrmSinkTop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 1.05), matBrushedAlum);
+            vrmSinkTop.position.set(0, 0.42, -0.15);
+            vrmGroup.add(vrmSinkTop);
+
+            const vrmSinkLeft = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.85, 0.26), matBrushedAlum);
+            vrmSinkLeft.position.set(0, 0.02, -0.62);
+            vrmGroup.add(vrmSinkLeft);
+
+            // Gold Chokes & MOSFET Array
+            for (let k = 0; k < 6; k++) {
+                const choke = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.1), matCopper);
+                choke.position.set(-0.04, 0.22, -0.45 + k * 0.14);
+                vrmGroup.add(choke);
+            }
+            registerComponent('vrm', vrmGroup, new THREE.Vector3(RIG_X + 0.52, 2.85, -0.15), new THREE.Vector3(-0.35, 0.55, -0.45));
+
+            // 7G. RTX Triple-Fan Graphics Card (GPU)
+            const gpuGroup = new THREE.Group();
+            const gpuShroud = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.38, 2.45), matBrushedAlum);
+            gpuGroup.add(gpuShroud);
+
+            const gpuRgbBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 2.35), matPurpleGlow);
+            gpuRgbBar.position.set(-0.57, 0.12, 0);
+            gpuGroup.add(gpuRgbBar);
+
+            // 3 Axial Fans underneath GPU shroud
+            for (let gf = 0; gf < 3; gf++) {
+                const gRing = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.025, 10, 24), matPurpleGlow);
+                gRing.rotation.x = Math.PI * 0.5;
+                gRing.position.set(0, -0.2, -0.75 + gf * 0.75);
+                gpuGroup.add(gRing);
+            }
+            registerComponent('gpu', gpuGroup, new THREE.Vector3(RIG_X + 0.05, 1.72, 0.12), new THREE.Vector3(-1.35, -0.25, 0.65));
+
+            // 7H. 2× DDR5 RGB RAM Modules
+            const ramGroup = new THREE.Group();
+            for (let r = 0; r < 2; r++) {
+                const stick = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.92, 0.06), matBrushedAlum);
+                stick.position.set(0, 0, r * 0.14);
+                ramGroup.add(stick);
+
+                const rgbTop = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.07), matEmeraldGlow);
+                rgbTop.position.set(-0.13, 0, r * 0.14);
+                ramGroup.add(rgbTop);
+            }
+            registerComponent('ram', ramGroup, new THREE.Vector3(RIG_X + 0.45, 2.58, 0.52), new THREE.Vector3(-0.95, 0.25, 0.95));
+
+            // 7I. NVMe M.2 PCIe 5.0 SSD
+            const nvmeGroup = new THREE.Group();
+            const nvmePcb = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.78), matDarkMetal);
+            nvmeGroup.add(nvmePcb);
+            const nandPkg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.24), matCopper);
+            nandPkg.position.set(-0.02, 0, 0.12);
+            nvmeGroup.add(nandPkg);
+            registerComponent('nvme', nvmeGroup, new THREE.Vector3(RIG_X + 0.58, 2.15, 0.15), new THREE.Vector3(-1.1, -0.15, 0.45));
+
+            // 7J. AIO Liquid Cooler Pump Block & Top Radiator
+            const aioGroup = new THREE.Group();
+            const pumpHead = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.26, 28), matDarkMetal);
+            pumpHead.rotation.z = Math.PI * 0.5;
+            aioGroup.add(pumpHead);
+
+            const infinityRing = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 12, 28), matCyanGlow);
+            infinityRing.rotation.y = Math.PI * 0.5;
+            infinityRing.position.set(-0.14, 0, 0);
+            aioGroup.add(infinityRing);
+
+            // Top Radiator
+            const rad = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 2.55), matDarkMetal);
+            rad.position.set(-0.35, 1.02, 0);
+            aioGroup.add(rad);
+
+            registerComponent('aio_cooler', aioGroup, new THREE.Vector3(RIG_X + 0.32, 2.6, -0.05), new THREE.Vector3(-1.45, 0.55, 0.15));
+
+            // 7K. TIER 4 MICRO-SILICON STACK (CPU IHS -> BARE SILICON DIE -> DRAM CELLS -> 3D NAND -> 3NM TRANSISTORS)
+            // CPU Integrated Heat Spreader (IHS)
+            const ihsGroup = new THREE.Group();
+            const substrate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.48), matEmeraldGlow);
+            ihsGroup.add(substrate);
+            const copperLid = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.38, 0.38), matCopper);
+            copperLid.position.set(-0.05, 0, 0);
+            ihsGroup.add(copperLid);
+            registerComponent('cpu_ihs', ihsGroup, new THREE.Vector3(RIG_X + 0.56, 2.6, -0.05), new THREE.Vector3(-0.65, 0.15, -0.05));
+
+            // Exposed Bare Silicon Die (Cores & Cache)
+            const dieGroup = new THREE.Group();
+            const dieMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.05, 0.28, 0.24),
+                new THREE.MeshStandardMaterial({ map: createSiliconDieTexture(), metalness: 0.9, roughness: 0.12 })
+            );
+            dieGroup.add(dieMesh);
+            registerComponent('cpu_die', dieGroup, new THREE.Vector3(RIG_X + 0.52, 2.6, -0.05), new THREE.Vector3(-1.05, 0.18, -0.05));
+
+            // DRAM 1T1C Capacitor Cells Visualization
+            const dramGroup = new THREE.Group();
+            for (let c = 0; c < 4; c++) {
+                const capCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.18, 12), matEmeraldGlow);
+                capCyl.position.set(0, 0, (c - 1.5) * 0.09);
+                dramGroup.add(capCyl);
+            }
+            registerComponent('dram_cells', dramGroup, new THREE.Vector3(RIG_X + 0.45, 2.58, 0.52), new THREE.Vector3(-1.45, 0.35, 1.15));
+
+            // 3D NAND Flash Floating Gates Stack
+            const nandGroup = new THREE.Group();
+            for (let tier = 0; tier < 4; tier++) {
+                const layer = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.22), tier % 2 === 0 ? matCopper : matPurpleGlow);
+                layer.position.set(0, tier * 0.055, 0);
+                nandGroup.add(layer);
+            }
+            registerComponent('nand_flash', nandGroup, new THREE.Vector3(RIG_X + 0.56, 2.15, 0.15), new THREE.Vector3(-1.55, -0.1, 0.65));
+
+            // 3nm FinFET / GAA Transistors (Source, Gate, Drain + Electron Stream)
+            const transistorGroup = new THREE.Group();
+            const sourceBlock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.12), matCyanGlow);
+            sourceBlock.position.set(0, 0, -0.14);
+            transistorGroup.add(sourceBlock);
+
+            const drainBlock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.12), matCyanGlow);
+            drainBlock.position.set(0, 0, 0.14);
+            transistorGroup.add(drainBlock);
+
+            const gateWrap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.1), matPurpleGlow);
+            transistorGroup.add(gateWrap);
+
+            const channelFin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.36), matGold);
+            transistorGroup.add(channelFin);
+
+            registerComponent('transistors', transistorGroup, new THREE.Vector3(RIG_X + 0.5, 2.6, -0.05), new THREE.Vector3(-1.5, 0.22, -0.05));
+
+            // =========================================================================
+            // 8. LIVE DATA & POWER SIGNAL PACKETS (X-RAY FLOWS)
+            // =========================================================================
+            const signalPackets = [];
+            const signalRoutes = [
+                // 0: Keyboard -> USB Cable -> Motherboard -> CPU
+                {
+                    color: 0x00ff88,
+                    points: [
+                        new THREE.Vector3(-2.15, 0.18, 1.9),
+                        new THREE.Vector3(-1.8, 0.12, 0.65),
+                        new THREE.Vector3(0.6, 0.12, -0.6),
+                        new THREE.Vector3(3.3, 2.2, -1.55),
+                        new THREE.Vector3(4.05, 2.6, -0.25)
+                    ]
+                },
+                // 1: CPU <-> RAM High-Speed DDR5 Bus
+                {
+                    color: 0x00f3ff,
+                    points: [
+                        new THREE.Vector3(4.05, 2.6, -0.25),
+                        new THREE.Vector3(4.0, 2.58, 0.32)
+                    ]
+                },
+                // 2: CPU -> GPU -> DisplayPort Cable -> Monitor Screen
+                {
+                    color: 0xb537f2,
+                    points: [
+                        new THREE.Vector3(4.05, 2.6, -0.25),
+                        new THREE.Vector3(3.6, 1.72, -0.08),
+                        new THREE.Vector3(3.3, 1.55, -1.55),
+                        new THREE.Vector3(1.8, 0.28, -1.35),
+                        new THREE.Vector3(-0.5, 0.28, -1.35),
+                        new THREE.Vector3(-2.1, 1.4, -0.85)
+                    ]
+                },
+                // 3: PSU 12V Power Rails -> Motherboard VRM & GPU
+                {
+                    color: 0xffb700,
+                    points: [
+                        new THREE.Vector3(3.6, 0.55, -1.25),
+                        new THREE.Vector3(4.05, 1.72, -0.8),
+                        new THREE.Vector3(4.05, 2.85, -0.35)
+                    ]
+                }
+            ];
+
+            const packetGeo = new THREE.SphereGeometry(0.042, 8, 8);
+            signalRoutes.forEach((route, rIdx) => {
+                const curve = new THREE.CatmullRomCurve3(route.points);
+                const mat = new THREE.MeshBasicMaterial({ color: route.color });
+                for (let p = 0; p < 8; p++) {
+                    const mesh = new THREE.Mesh(packetGeo, mat);
+                    scene.add(mesh);
+                    signalPackets.push({
+                        mesh,
+                        curve,
+                        progress: p / 8,
+                        speed: 0.38 + (rIdx % 2) * 0.14
+                    });
+                }
+            });
+
+            // =========================================================================
+            // 9. REAL-TIME KEYBOARD & MOUSE BRIDGE (PHYSICAL -> 3D WORKSTATION)
+            // =========================================================================
+            function trigger3DKeyPress(code, charLabel) {
+                // Map DOM key code to our 3D keycap mesh
+                let lookup = charLabel.toUpperCase();
+                if (code === 'Space') lookup = 'SPACE';
+                else if (code === 'Enter') lookup = 'ENT';
+                else if (code === 'Backspace' || code === 'Delete') lookup = 'DEL';
+                else if (code === 'Escape') lookup = 'ESC';
+                else if (code === 'Tab') lookup = 'TAB';
+                else if (code.startsWith('Shift')) lookup = 'SHF';
+                else if (code.startsWith('Control')) lookup = 'CTL';
+                else if (code.startsWith('Alt')) lookup = 'ALT';
+                else if (code === 'ArrowUp') lookup = 'UP';
+                else if (code === 'ArrowDown') lookup = 'DN';
+                else if (code === 'ArrowLeft') lookup = 'LT';
+                else if (code === 'ArrowRight') lookup = 'RT';
+
+                const mesh = keyMeshes[lookup];
+                if (mesh) {
+                    mesh.userData.pressDepth = 0.045;
+                }
+
+                // Update Live Monitor OS Terminal Buffer
+                state.lastKeyName = lookup;
+                if (code === 'Backspace') {
+                    state.currentInputLine = state.currentInputLine.slice(0, -1);
+                } else if (code === 'Enter') {
+                    const cmd = state.currentInputLine.trim();
+                    state.typedLines.push(`cyber-rig@arch:~$ ${cmd}`);
+                    if (cmd === 'help') {
+                        state.typedLines.push('Commands: help, clear, specs, explode, pulse');
+                    } else if (cmd === 'clear') {
+                        state.typedLines = [];
+                    } else if (cmd === 'specs') {
+                        state.typedLines.push('CPU: 24-Core 3nm | GPU: RTX 24GB | RAM: 64GB DDR5');
+                    } else if (cmd === 'explode') {
+                        state.targetExplode = 0.85;
+                        syncExplodeSlider(85);
+                        state.typedLines.push('>> Exploded Anatomy View Activated.');
+                    } else if (cmd.length > 0) {
+                        state.typedLines.push(`Executed [${cmd}] -> 0 errors (0.4ms)`);
+                    }
+                    state.currentInputLine = '';
+                } else if (charLabel && charLabel.length === 1 && state.currentInputLine.length < 34) {
+                    state.currentInputLine += charLabel;
+                }
+            }
+
+            window.addEventListener('keydown', (e) => {
+                if (e.metaKey || e.ctrlKey) return;
+                trigger3DKeyPress(e.code, e.key);
+            });
+
+            // =========================================================================
+            // 10. RAYCASTING SELECTION, CAMERA FOCUS & QUIZ LOGIC
+            // =========================================================================
+            const raycaster = new THREE.Raycaster();
+            const pointerNdc = new THREE.Vector2();
+            let pointerDownPos = { x: 0, y: 0 };
+
+            renderer.domElement.addEventListener('pointerdown', (e) => {
+                pointerDownPos = { x: e.clientX, y: e.clientY };
+            });
+
+            renderer.domElement.addEventListener('pointermove', (e) => {
+                pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+                pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+                // Mirror mouse movement onto the 3D Monitor's virtual desktop cursor
+                state.virtualCursor.x = Math.min(0.95, Math.max(0.05, (e.clientX / window.innerWidth)));
+                state.virtualCursor.y = Math.min(0.92, Math.max(0.08, (e.clientY / window.innerHeight)));
+
+                raycaster.setFromCamera(pointerNdc, camera);
+                const hits = raycaster.intersectObjects(interactiveMeshes, false);
+                if (hits.length > 0) {
+                    state.hoveredId = hits[0].object.userData.compId;
+                    renderer.domElement.style.cursor = 'pointer';
+                } else {
+                    state.hoveredId = null;
+                    renderer.domElement.style.cursor = 'grab';
+                }
+            });
+
+            renderer.domElement.addEventListener('pointerup', (e) => {
+                const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+                if (dist > 6) return; // Ignore camera orbit drags
+
+                state.virtualCursor.clicking = 1.0;
+
+                pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+                pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                raycaster.setFromCamera(pointerNdc, camera);
+                const hits = raycaster.intersectObjects(interactiveMeshes, false);
+
+                if (hits.length > 0) {
+                    const hitObj = hits[0].object;
+                    // If user clicked an individual 3D keycap, animate that keycap too!
+                    if (hitObj.userData.keyLabel) {
+                        trigger3DKeyPress(hitObj.userData.keyLabel, hitObj.userData.keyLabel.length === 1 ? hitObj.userData.keyLabel.toLowerCase() : ' ');
+                    }
+                    selectComponent(hitObj.userData.compId, true);
+                }
+            });
+
+            function selectComponent(id, moveCamera = true) {
+                const comp = HARDWARE_DB.find(c => c.id === id);
+                if (!comp) return;
+
+                state.selectedId = id;
+
+                if (state.activeTier !== comp.tier) {
+                    setScaleTier(comp.tier, false);
+                }
+
+                // Update Educational Inspector DOM
+                document.getElementById('compTierBadge').textContent = comp.tierLabel;
+                document.getElementById('compSizeBadge').textContent = comp.physicalScale;
+                document.getElementById('compName').textContent = comp.name.toUpperCase();
+                document.getElementById('compAnalogy').textContent = `Analogy: ${comp.analogy}`;
+                document.getElementById('compDescription').textContent = comp.description;
+                document.getElementById('compInterface').textContent = comp.interface;
+                document.getElementById('compRole').textContent = comp.role;
+                document.getElementById('compHowItWorks').textContent = comp.howItWorks;
+                document.getElementById('diveDeeperLabel').textContent = comp.diveText;
+
+                // Automatically explode rig when inspecting Tier 3 or Tier 4 internal/micro parts
+                if (comp.tier >= 3 && state.targetExplode < 0.75) {
+                    state.targetExplode = 0.85;
+                    syncExplodeSlider(85);
+                }
+
+                if (moveCamera && comp.camPos && comp.camTarget) {
+                    state.targetCamPos.copy(comp.camPos);
+                    state.targetLookAt.copy(comp.camTarget);
+                    state.camLerpActive = true;
+                }
+
+                // Update Bottom Dock Active Styling
+                document.querySelectorAll('.dock-comp-btn').forEach(btn => {
+                    const active = btn.dataset.id === id;
+                    btn.classList.toggle('bg-[#00f3ff]/20', active);
+                    btn.classList.toggle('border-[#00f3ff]/60', active);
+                    btn.classList.toggle('text-white', active);
+                    btn.classList.toggle('border-transparent', !active);
+                    btn.classList.toggle('text-slate-300', !active);
+                });
+
+                document.getElementById('inspectorPanel').classList.remove('panel-hidden-right');
+
+                if (state.quizActive) {
+                    evaluateQuizSelection(comp);
+                } else {
+                    showToast(`Inspecting: ${comp.name}`);
+                }
+            }
+
+            function setScaleTier(tierNum, autoFocus = true) {
+                state.activeTier = tierNum;
+                document.querySelectorAll('.tier-btn').forEach(btn => {
+                    const active = parseInt(btn.dataset.tier, 10) === tierNum;
+                    btn.classList.toggle('active', active);
+                    btn.classList.toggle('bg-[#00f3ff]/20', active);
+                    btn.classList.toggle('text-[#00f3ff]', active);
+                    btn.classList.toggle('border-[#00f3ff]/50', active);
+                    btn.classList.toggle('text-slate-400', !active);
+                    btn.classList.toggle('border-transparent', !active);
+                });
+
+                buildComponentDock();
+
+                if (autoFocus) {
+                    const defaults = { 1: 'monitor', 2: 'chassis', 3: 'motherboard', 4: 'cpu_die' };
+                    if (tierNum === 1) {
+                        state.targetExplode = 0;
+                        syncExplodeSlider(0);
+                    } else if (tierNum === 2) {
+                        state.targetExplode = 0.55;
+                        syncExplodeSlider(55);
+                    } else {
+                        state.targetExplode = 0.88;
+                        syncExplodeSlider(88);
+                    }
+                    selectComponent(defaults[tierNum], true);
+                }
+            }
+
+            function buildComponentDock() {
+                const dock = document.getElementById('componentDock');
+                dock.innerHTML = '';
+                HARDWARE_DB.filter(c => c.tier === state.activeTier).forEach(comp => {
+                    const btn = document.createElement('button');
+                    btn.dataset.id = comp.id;
+                    const isSel = state.selectedId === comp.id;
+                    btn.className = `dock-comp-btn flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all shrink-0 ${
+                        isSel ? 'bg-[#00f3ff]/20 border-[#00f3ff]/60 text-white' : 'border-transparent text-slate-300 hover:text-white hover:bg-white/10'
+                    }`;
+                    btn.innerHTML = `
+                        <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${comp.accent}; box-shadow: 0 0 8px ${comp.accent};"></span>
+                        <span>${comp.name}</span>
+                    `;
+                    btn.addEventListener('click', () => selectComponent(comp.id, true));
+                    dock.appendChild(btn);
+                });
+            }
+
+            // Quiz Mode
+            function startQuiz() {
+                state.quizActive = true;
+                state.quizIndex = 0;
+                state.quizScore = 0;
+                state.quizAttempts = 0;
+                state.quizAnsweredCurrent = false;
+                document.getElementById('quizBanner').classList.remove('hidden');
+                loadQuizQuestion();
+            }
+
+            function loadQuizQuestion() {
+                const q = QUIZ_QUESTIONS[state.quizIndex % QUIZ_QUESTIONS.length];
+                state.quizAnsweredCurrent = false;
+                document.getElementById('quizQuestionText').textContent = `Q${state.quizIndex + 1}: ${q.question}`;
+                document.getElementById('quizFeedback').textContent = `Hint: ${q.hint}`;
+                document.getElementById('quizFeedback').className = 'text-xs font-mono-tech text-slate-400';
+                document.getElementById('quizScore').textContent = `SCORE: ${state.quizScore}/${state.quizAttempts}`;
+            }
+
+            function evaluateQuizSelection(comp) {
+                const q = QUIZ_QUESTIONS[state.quizIndex % QUIZ_QUESTIONS.length];
+                const fb = document.getElementById('quizFeedback');
+                if (comp.id === q.targetId) {
+                    if (!state.quizAnsweredCurrent) {
+                        state.quizScore++;
+                        state.quizAttempts++;
+                        state.quizAnsweredCurrent = true;
+                    }
+                    fb.textContent = `CORRECT! ${comp.name} identified.`;
+                    fb.className = 'text-xs font-mono-tech font-bold text-[#00ff88]';
+                } else {
+                    if (!state.quizAnsweredCurrent) {
+                        state.quizAttempts++;
+                        state.quizAnsweredCurrent = true;
+                    }
+                    fb.textContent = `That's ${comp.name}. Try another part!`;
+                    fb.className = 'text-xs font-mono-tech font-bold text-[#ffb700]';
+                }
+                document.getElementById('quizScore').textContent = `SCORE: ${state.quizScore}/${state.quizAttempts}`;
+            }
+
+            // =========================================================================
+            // 11. UI CONTROLS & MAIN THREE.JS RENDER LOOP
+            // =========================================================================
+            function syncExplodeSlider(pct) {
+                document.getElementById('explodeSlider').value = pct;
+                document.getElementById('explodeReadout').textContent = `${pct}%`;
+            }
+
+            document.getElementById('explodeSlider').addEventListener('input', (e) => {
+                const pct = parseInt(e.target.value, 10);
+                state.targetExplode = pct / 100;
+                document.getElementById('explodeReadout').textContent = `${pct}%`;
+            });
+
+            document.getElementById('btnAssembled').addEventListener('click', () => {
+                state.targetExplode = 0;
+                syncExplodeSlider(0);
+                state.targetCamPos.set(-0.2, 4.4, 8.8);
+                state.targetLookAt.set(-0.4, 1.8, 0.2);
+                state.camLerpActive = true;
+                showToast('Full Workstation Assembled');
+            });
+
+            document.getElementById('btnExploded').addEventListener('click', () => {
+                state.targetExplode = 0.85;
+                syncExplodeSlider(85);
+                showToast('Exploded Hardware Anatomy (85%)');
+            });
+
+            document.getElementById('btnSignals').addEventListener('click', () => {
+                state.showSignals = !state.showSignals;
+                document.getElementById('signalLabel').textContent = `SIGNALS: ${state.showSignals ? 'ON' : 'OFF'}`;
+                document.getElementById('signalDot').classList.toggle('hidden', !state.showSignals);
+                signalPackets.forEach(sp => sp.mesh.visible = state.showSignals);
+                showToast(state.showSignals ? 'Live Signal Flow Enabled' : 'Signal Flow Hidden');
+            });
+
+            const apps = ['terminal', 'sysmon', 'code'];
+            const appNames = { terminal: 'OS APP: TERMINAL', sysmon: 'OS APP: TELEMETRY', code: 'OS APP: SILICON C++' };
+            document.getElementById('btnMonitorApp').addEventListener('click', (e) => {
+                const nextIdx = (apps.indexOf(state.monitorApp) + 1) % apps.length;
+                state.monitorApp = apps[nextIdx];
+                e.target.textContent = appNames[state.monitorApp];
+                showToast(`Monitor Switched to ${state.monitorApp.toUpperCase()}`);
+            });
+
+            document.querySelectorAll('.tier-btn').forEach(btn => {
+                btn.addEventListener('click', () => setScaleTier(parseInt(btn.dataset.tier, 10), true));
+            });
+
+            document.getElementById('diveDeeperBtn').addEventListener('click', () => {
+                const cur = HARDWARE_DB.find(c => c.id === state.selectedId);
+                if (cur && cur.diveTarget) selectComponent(cur.diveTarget, true);
+            });
+
+            document.getElementById('btnQuizMode').addEventListener('click', startQuiz);
+            document.getElementById('closeQuizBtn').addEventListener('click', () => {
+                state.quizActive = false;
+                document.getElementById('quizBanner').classList.add('hidden');
+            });
+            document.getElementById('nextQuestionBtn').addEventListener('click', () => {
+                state.quizIndex++;
+                loadQuizQuestion();
+            });
+
+            const inspectorPanel = document.getElementById('inspectorPanel');
+            document.getElementById('closeInspectorBtn').addEventListener('click', () => inspectorPanel.classList.add('panel-hidden-right'));
+            document.getElementById('openInspectorBtn').addEventListener('click', () => inspectorPanel.classList.remove('panel-hidden-right'));
+
+            let toastTimer;
+            function showToast(msg) {
+                const toast = document.getElementById('hudToast');
+                toast.textContent = msg;
+                toast.classList.remove('opacity-0');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 1900);
+            }
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Main 60fps Animation Loop
+            let lastTime = performance.now();
+            let lastScreenDraw = 0;
+
+            function animate(now) {
+                requestAnimationFrame(animate);
+                const dt = Math.min((now - lastTime) / 1000, 0.05);
+                lastTime = now;
+                const timeSec = now * 0.001;
+
+                // 1. Smoothly Interpolate Exploded View Offsets
+                state.explodeFactor += (state.targetExplode - state.explodeFactor) * 0.1;
+                Object.values(componentGroups).forEach(entry => {
+                    entry.group.position.copy(entry.basePos).addScaledVector(entry.explodeOffset, state.explodeFactor);
+                });
+
+                // 2. Smoothly Interpolate Camera Focus when Clicking Parts
+                if (state.camLerpActive) {
+                    camera.position.lerp(state.targetCamPos, 0.08);
+                    controls.target.lerp(state.targetLookAt, 0.08);
+                    if (camera.position.distanceTo(state.targetCamPos) < 0.03) {
+                        state.camLerpActive = false;
+                    }
+                }
+                controls.update();
+
+                // 3. Spin RGB Intake Fans & Animate 3D Keycap Depressions
+                fanBlades.forEach(rotor => {
+                    rotor.rotation.z -= 9.5 * dt;
+                });
+
+                Object.values(keyMeshes).forEach(km => {
+                    if (km.userData.pressDepth > 0.001) {
+                        km.position.y = km.userData.baseY - km.userData.pressDepth;
+                        km.userData.pressDepth *= 0.82;
+                    } else {
+                        km.position.y = km.userData.baseY;
+                    }
+                });
+
+                // 4. Animate Live Data & Power Signal Packets
+                if (state.showSignals) {
+                    signalPackets.forEach(sp => {
+                        sp.progress = (sp.progress + sp.speed * dt) % 1;
+                        const pt = sp.curve.getPointAt(sp.progress);
+                        sp.mesh.position.copy(pt);
+                    });
+                }
+
+                // 5. Update Live Monitor OS CanvasTexture (~30fps for crisp performance)
+                if (now - lastScreenDraw > 32) {
+                    updateMonitorScreen(timeSec);
+                    lastScreenDraw = now;
+                }
+
+                renderer.render(scene, camera);
+            }
+
+            window.onload = () => {
+                buildComponentDock();
+                selectComponent('monitor', false);
+                updateMonitorScreen(0);
+                requestAnimationFrame(animate);
+            };
+        })();
+    </script>
+</body>
+</html>
