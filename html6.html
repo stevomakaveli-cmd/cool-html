@@ -1,0 +1,820 @@
+html_content = """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>APEX // V8 & W16 ENGINE ANATOMY 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-obsidian: #05070e;
+            --neon-cyan: #00f3ff;
+            --electric-amber: #ffb700;
+            --neon-emerald: #00ff88;
+            --neon-crimson: #ff2a5f;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-obsidian);
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+
+        .font-cyber { font-family: 'Orbitron', sans-serif; }
+        .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+
+        #webglContainer {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: var(--neon-amber, #ffb700);
+            box-shadow: 0 0 12px rgba(255, 183, 0, 0.9);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+        .cyber-glass {
+            background: rgba(7, 11, 24, 0.78);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 183, 0, 0.22);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+        }
+
+        .panel-hidden-right {
+            transform: translateX(calc(100% + 2rem));
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        @media (max-width: 768px) {
+            .panel-hidden-right {
+                transform: translateY(calc(100% + 2rem));
+            }
+            header { max-width: calc(100vw - 1.5rem) !important; }
+            header h1 { padding-right: 3.5rem; }
+            .toolrow { flex-wrap: nowrap !important; overflow-x: auto; max-width: calc(100vw - 1.5rem); scrollbar-width: none; }
+            .toolrow > button { flex: none; }
+        }
+
+        .cyber-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+        .cyber-scroll::-webkit-scrollbar-thumb { background: rgba(255, 183, 0, 0.35); border-radius: 4px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="relative text-slate-100 antialiased overflow-hidden">
+
+    <!-- Three.js WebGL Viewport -->
+    <div id="webglContainer"></div>
+
+    <!-- TOP-LEFT HEADER, ENGINE SWITCHER & INTERACTIVE CONTROLS -->
+    <header class="fixed top-3 left-3 sm:top-4 sm:left-4 z-20 flex flex-col gap-2 max-w-[calc(100vw-4.5rem)] pointer-events-none">
+        <div class="flex items-center gap-2.5">
+            <div class="w-3 h-3 rounded-sm rotate-45 bg-[#ffb700] shadow-[0_0_12px_#ffb700] shrink-0"></div>
+            <h1 class="font-cyber text-sm sm:text-lg font-black tracking-widest uppercase bg-gradient-to-r from-white via-[#ffb700] to-[#ff2a5f] bg-clip-text text-transparent truncate">
+                APEX // V8 & W16 ENGINE 3D
+            </h1>
+        </div>
+
+        <!-- Engine Architecture Switcher -->
+        <div class="pointer-events-auto flex items-center gap-1.5 p-1 rounded-2xl cyber-glass w-fit">
+            <button data-engine="v8" class="eng-btn active px-3.5 py-1.5 rounded-xl text-[11px] font-cyber font-bold tracking-wider uppercase transition-all bg-[#ffb700]/25 text-[#ffb700] border border-[#ffb700]/60">
+                V8 (90° CROSS-PLANE)
+            </button>
+            <button data-engine="w16" class="eng-btn px-3.5 py-1.5 rounded-xl text-[11px] font-cyber font-bold tracking-wider uppercase transition-all text-slate-400 hover:text-white border border-transparent">
+                W16 (QUAD-TURBO 8.0L)
+            </button>
+        </div>
+
+        <!-- Action Controls Row -->
+        <div class="toolrow pointer-events-auto flex flex-wrap items-center gap-1.5">
+            <button id="btnAssembled" class="px-2.5 py-1 rounded-xl cyber-glass hover:border-[#ffb700]/60 text-[10px] sm:text-[11px] font-mono-tech font-semibold text-slate-200 transition-all active:scale-95">
+                ASSEMBLED
+            </button>
+            <button id="btnExploded" class="px-2.5 py-1 rounded-xl cyber-glass border-[#ffb700]/50 bg-[#ffb700]/15 hover:bg-[#ffb700]/25 text-[10px] sm:text-[11px] font-mono-tech font-semibold text-[#ffb700] transition-all active:scale-95">
+                EXPLODED
+            </button>
+            <button id="btnXray" class="px-2.5 py-1 rounded-xl cyber-glass border-[#00f3ff]/40 text-[10px] sm:text-[11px] font-mono-tech font-semibold text-[#00f3ff] transition-all active:scale-95">
+                BLOCK: X-RAY
+            </button>
+            <button id="btnAudio" class="px-2.5 py-1 rounded-xl cyber-glass text-[10px] sm:text-[11px] font-mono-tech font-semibold text-slate-200 flex items-center gap-1.5 transition-all active:scale-95">
+                <span id="audioDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <span id="audioLabel">ENGINE SOUND: OFF</span>
+            </button>
+            <button id="btnQuiz" class="px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#ff2a5f]/85 to-[#ffb700]/85 hover:from-[#ff2a5f] hover:to-[#ffb700] border border-white/25 text-[10px] sm:text-[11px] font-cyber font-bold tracking-wider uppercase text-white shadow-lg transition-all active:scale-95">
+                QUIZ
+            </button>
+        </div>
+
+        <!-- Live Telemetry, RPM Throttle & Explode Sliders -->
+        <div class="pointer-events-auto flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-2xl cyber-glass w-60 sm:w-64">
+                <span class="text-[10px] font-mono-tech text-[#ff2a5f] font-bold uppercase shrink-0">RPM</span>
+                <input type="range" id="rpmSlider" min="0" max="8500" step="100" value="1800">
+                <span id="rpmReadout" class="text-xs font-mono-tech font-bold text-[#ffb700] w-14 text-right shrink-0">1,800</span>
+            </div>
+            <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-2xl cyber-glass w-52 sm:w-56">
+                <span class="text-[10px] font-mono-tech text-slate-400 uppercase shrink-0">Explode</span>
+                <input type="range" id="explodeSlider" min="0" max="100" step="1" value="0">
+                <span id="explodeReadout" class="text-xs font-mono-tech font-bold text-[#00f3ff] w-9 text-right shrink-0">0%</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- TOP-RIGHT INSPECTOR TOGGLE -->
+    <button id="openInspectorBtn" aria-label="Open Engine Inspector" class="fixed top-3 right-3 sm:top-4 sm:right-4 z-20 p-3 rounded-2xl cyber-glass text-[#ffb700] hover:text-white transition-all shadow-lg flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+        </svg>
+        <span class="text-xs font-cyber font-bold tracking-wider uppercase hidden sm:inline">Inspector</span>
+    </button>
+
+    <!-- QUIZ BANNER -->
+    <div id="quizBanner" class="hidden fixed top-40 left-3 sm:left-4 z-20 w-[calc(100vw-1.5rem)] sm:w-96 rounded-3xl cyber-glass border-[#ff2a5f]/60 p-4 flex flex-col gap-2.5 shadow-[0_0_40px_rgba(255,42,95,0.28)]">
+        <div class="flex items-center justify-between border-b border-white/10 pb-2">
+            <span class="font-cyber text-xs font-bold uppercase tracking-wider text-[#ff2a5f]">ENGINE DIAGNOSTIC QUIZ</span>
+            <div class="flex items-center gap-2">
+                <span id="quizScore" class="font-mono-tech text-xs font-bold text-[#00ff88]">0/0</span>
+                <button id="closeQuizBtn" class="text-xs text-slate-400 hover:text-white px-2 py-0.5 rounded bg-white/10">EXIT</button>
+            </div>
+        </div>
+        <p id="quizQuestionText" class="text-xs sm:text-sm font-medium text-white leading-relaxed"></p>
+        <div class="flex items-center justify-between gap-2">
+            <span id="quizFeedback" class="text-xs font-mono-tech text-slate-400">Click the matching 3D engine part!</span>
+            <button id="nextQuestionBtn" class="px-3 py-1 rounded-xl bg-[#ffb700]/20 border border-[#ffb700]/50 text-[11px] font-cyber font-bold text-[#ffb700]">NEXT →</button>
+        </div>
+    </div>
+
+    <!-- COLLAPSIBLE RIGHT-HAND EDUCATIONAL INSPECTOR PANEL -->
+    <aside id="inspectorPanel" class="fixed bottom-16 right-3 left-3 md:left-auto md:top-4 md:bottom-auto md:right-4 z-30 md:w-96 max-h-[45vh] md:max-h-[calc(100vh-5.5rem)] overflow-y-auto cyber-scroll rounded-3xl cyber-glass p-5 flex flex-col gap-3.5">
+        <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-3">
+            <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span id="compBadge" class="px-2 py-0.5 rounded-md text-[10px] font-mono-tech font-bold uppercase bg-[#ffb700]/20 text-[#ffb700] border border-[#ffb700]/40">
+                        RECIPROCATING ASSEMBLY
+                    </span>
+                    <span id="compSpec" class="text-[10px] font-mono-tech text-slate-400">Forged Aluminum</span>
+                </div>
+                <h2 id="compName" class="font-cyber text-lg sm:text-xl font-bold text-white tracking-wide mt-0.5">
+                    PISTONS & CON-RODS
+                </h2>
+                <span id="compAnalogy" class="text-xs font-medium text-[#00f3ff]">
+                    Analogy: The Power Legs of the Engine
+                </span>
+            </div>
+            <button id="closeInspectorBtn" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded-2xl bg-white/5 border border-white/5">
+                <span class="text-[10px] font-mono-tech text-slate-400 uppercase block">Active Config</span>
+                <span id="statConfig" class="font-mono-tech font-bold text-[#ffb700] mt-0.5 block">V8 • 4.0L</span>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-white/5 border border-white/5">
+                <span class="text-[10px] font-mono-tech text-slate-400 uppercase block">Firing Order</span>
+                <span id="statFiring" class="font-mono-tech font-bold text-[#00ff88] mt-0.5 block">1-8-4-3-6-5-7-2</span>
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-1">
+            <span class="text-[10px] font-mono-tech uppercase tracking-wider text-slate-400">What It Does</span>
+            <p id="compDesc" class="text-xs sm:text-[13px] text-slate-200 leading-relaxed bg-black/40 p-3 rounded-2xl border border-white/5"></p>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-[#ffb700]/5 border border-[#ffb700]/20 text-xs text-slate-300 leading-relaxed">
+            <span class="font-mono-tech text-[10px] uppercase text-[#ffb700] font-bold block mb-1">THERMODYNAMICS & ENGINEERING:</span>
+            <span id="compTech"></span>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-white/5 border border-white/10 text-[11px] font-mono-tech text-slate-300 flex items-center justify-between">
+            <span>EST. OUTPUT: <b id="statHp" class="text-white">680 HP</b></span>
+            <span>4-STROKE: <b id="statStroke" class="text-[#ff2a5f]">POWER</b></span>
+        </div>
+    </aside>
+
+    <!-- BOTTOM QUICK-SELECT COMPONENT DOCK -->
+    <nav aria-label="Engine Parts" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[96vw]">
+        <div id="componentDock" class="flex items-center gap-1.5 p-1.5 rounded-2xl cyber-glass overflow-x-auto no-scrollbar"></div>
+    </nav>
+
+    <!-- TOAST -->
+    <div id="hudToast" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full cyber-glass border-[#ffb700]/50 text-xs font-mono-tech text-[#ffb700] opacity-0 pointer-events-none transition-opacity duration-300">
+        Engine Ready
+    </div>
+
+    <script>
+        (() => {
+            const ENGINE_SPECS = {
+                v8: {
+                    label: 'V8 • 4.0L',
+                    cylinders: 8,
+                    firingOrder: '1-8-4-3-6-5-7-2',
+                    hp: '680 HP @ 8,000 RPM',
+                    desc: 'Two banks of 4 cylinders arranged at a 90° V-angle sharing a single cross-plane crankshaft.'
+                },
+                w16: {
+                    label: 'W16 • 8.0L',
+                    cylinders: 16,
+                    firingOrder: '1-14-9-4-7-12-15-6-13-8-3-16-11-2-5-10',
+                    hp: '1,578 HP @ 7,050 RPM',
+                    desc: 'Two narrow-angle 15° VR8 banks joined at 90° around a single crankshaft, fed by four turbochargers.'
+                }
+            };
+
+            const PARTS_DB = [
+                {
+                    id: 'pistons', name: 'Pistons & Con-Rods', badge: 'RECIPROCATING ASSEMBLY', spec: 'Forged 4032 Aluminum',
+                    analogy: 'The Power Legs Converting Fire to Force', accent: '#ffb700',
+                    desc: 'Pistons seal inside each cylinder bore using compression rings. When ignited fuel expands at 2,000°C+, it slams the piston downward, pushing the titanium connecting rod.',
+                    tech: 'Every 4-stroke cycle takes 720° of crankshaft rotation (Intake → Compression → Power → Exhaust). On a W16, a cylinder fires every 45° of crank rotation for seamless torque.',
+                    camOffset: new THREE.Vector3(3.8, 2.2, 4.2)
+                },
+                {
+                    id: 'crankshaft', name: 'Crankshaft & Counterweights', badge: 'ROTATIONAL SPINE', spec: 'Billet Chromoly Steel',
+                    analogy: 'The Bicycle Pedals of the Engine', accent: '#00f3ff',
+                    desc: 'Converts the violent up-and-down linear motion of the pistons into smooth, continuous rotational torque sent to the flywheel and transmission.',
+                    tech: 'Cross-plane V8 crankpins are phased 90° apart to cancel primary and secondary vibrations, giving the V8 its iconic deep rumble.',
+                    camOffset: new THREE.Vector3(0.0, 0.8, 5.2)
+                },
+                {
+                    id: 'block', name: 'Cylinder Block & Liners', badge: 'STRUCTURAL CORE', spec: 'A356 Cast Aluminum',
+                    analogy: 'The Armored Skeleton & Cooling Jackets', accent: '#94a3b8',
+                    desc: 'Holds the cylinder bores in rigid alignment against thousands of pounds of combustion pressure while circulating coolant through internal water jackets.',
+                    tech: 'Toggle "BLOCK: X-RAY" to make the aluminum block translucent and watch the pistons, spark flashes, and crankpins operate live inside.',
+                    camOffset: new THREE.Vector3(4.6, 2.6, 4.8)
+                },
+                {
+                    id: 'heads', name: 'Camshafts & Valvetrain', badge: 'BREATHING SYSTEM', spec: 'DOHC Titanium Valves',
+                    analogy: 'The Engine’s Timed Lungs', accent: '#00ff88',
+                    desc: 'Spinning camshafts rotate at exactly half crankshaft speed (1:2 ratio), using precision egg-shaped lobes to push open intake and exhaust valves.',
+                    tech: 'On a W16, four overhead camshafts actuate 64 individual valves (4 valves per cylinder) to breathe massive volumes of air at 7,000+ RPM.',
+                    camOffset: new THREE.Vector3(4.2, 3.8, 2.6)
+                },
+                {
+                    id: 'combustion', name: 'Spark Plugs & Combustion', badge: 'IGNITION SYSTEM', spec: 'Iridium Coil-on-Plug',
+                    analogy: 'The Controlled Lightning Bolts', accent: '#ff2a5f',
+                    desc: 'At the top of each compression stroke (TDC), a 40,000-volt spark jumps the plug gap, igniting the compressed air-fuel mist into an expanding flame front.',
+                    tech: 'In our 3D model, watch the amber-orange flashes burst above each piston crown exactly in time with the crank phase!',
+                    camOffset: new THREE.Vector3(2.8, 3.4, 3.2)
+                },
+                {
+                    id: 'turbos', name: 'Turbochargers & Exhaust', badge: 'FORCED INDUCTION', spec: 'Twin-Scroll Inconel',
+                    analogy: 'Exhaust-Powered Air Compressors', accent: '#b537f2',
+                    desc: 'Hot exhaust gases spin a turbine wheel at up to 150,000 RPM, which drives a compressor wheel on the same shaft to cram dense, pressurized air into the cylinders.',
+                    tech: 'The V8 uses twin turbochargers (or natural headers), while the W16 runs a massive quad-turbo setup to feed all 8.0 liters of displacement.',
+                    camOffset: new THREE.Vector3(4.6, 2.8, -3.4)
+                }
+            ];
+
+            const QUIZ = [
+                { q: 'Click the rotating spine at the bottom of the engine that converts up-and-down piston motion into rotational torque.', id: 'crankshaft' },
+                { q: 'Click the component inside the cylinders that gets slammed downward by expanding combustion gas.', id: 'pistons' },
+                { q: 'Click the exhaust-driven turbines that compress extra air into the cylinders for massive horsepower.', id: 'turbos' },
+                { q: 'Click the upper spinning shafts and valvetrain that run at half crankshaft speed to open intake & exhaust valves.', id: 'heads' },
+                { q: 'Click the structural aluminum shell that houses the cylinder bores and water jackets.', id: 'block' }
+            ];
+
+            const state = {
+                engineType: 'v8',
+                rpm: 1800,
+                explode: 0,
+                targetExplode: 0,
+                xray: true,
+                selectedId: 'pistons',
+                camLerp: false,
+                targetCamPos: new THREE.Vector3(4.8, 3.2, 5.2),
+                targetLookAt: new THREE.Vector3(0, 1.0, 0),
+                audioOn: false,
+                quizActive: false,
+                quizIdx: 0,
+                quizScore: 0,
+                quizTotal: 0,
+                quizDone: false
+            };
+
+            // =========================================================================
+            // WEB AUDIO SYNTHETIC V8 / W16 ENGINE EXHAUST NOTE
+            // =========================================================================
+            let audioCtx = null, osc1 = null, osc2 = null, engineGain = null, filterNode = null;
+            function toggleAudio() {
+                state.audioOn = !state.audioOn;
+                const dot = document.getElementById('audioDot');
+                const label = document.getElementById('audioLabel');
+                if (state.audioOn) {
+                    if (!audioCtx) {
+                        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                        osc1 = audioCtx.createOscillator();
+                        osc2 = audioCtx.createOscillator();
+                        filterNode = audioCtx.createBiquadFilter();
+                        engineGain = audioCtx.createGain();
+                        osc1.type = 'sawtooth';
+                        osc2.type = 'triangle';
+                        filterNode.type = 'lowpass';
+                        filterNode.frequency.value = 320;
+                        engineGain.gain.value = 0.08;
+                        osc1.connect(filterNode);
+                        osc2.connect(filterNode);
+                        filterNode.connect(engineGain);
+                        engineGain.connect(audioCtx.destination);
+                        osc1.start();
+                        osc2.start();
+                    }
+                    audioCtx.resume();
+                    engineGain.gain.setTargetAtTime(0.08, audioCtx.currentTime, 0.08);
+                    dot.className = 'w-2 h-2 rounded-full bg-[#00ff88] animate-pulse';
+                    label.textContent = 'ENGINE SOUND: ON';
+                } else if (audioCtx) {
+                    engineGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.08);
+                    dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+                    label.textContent = 'ENGINE SOUND: OFF';
+                }
+            }
+            function updateEngineSound() {
+                if (!state.audioOn || !audioCtx || !osc1) return;
+                const cyls = state.engineType === 'v8' ? 8 : 16;
+                const firingHz = Math.max(18, (state.rpm / 60) * (cyls / 2) * 0.5);
+                osc1.frequency.setTargetAtTime(firingHz, audioCtx.currentTime, 0.04);
+                osc2.frequency.setTargetAtTime(firingHz * (state.engineType === 'v8' ? 1.5 : 2.0), audioCtx.currentTime, 0.04);
+                filterNode.frequency.setTargetAtTime(160 + (state.rpm / 8500) * 1400, audioCtx.currentTime, 0.05);
+            }
+
+            // =========================================================================
+            // THREE.JS SCENE & PBR LIGHTING
+            // =========================================================================
+            const container = document.getElementById('webglContainer');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color('#05070e');
+            scene.fog = new THREE.FogExp2('#05070e', 0.035);
+
+            const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 80);
+            camera.position.copy(state.targetCamPos);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            container.appendChild(renderer.domElement);
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 1.6;
+            controls.maxDistance = 18;
+            controls.target.set(0, 1.0, 0);
+            controls.addEventListener('start', () => state.camLerp = false);
+
+            scene.add(new THREE.HemisphereLight(0xd8e8ff, 0x221810, 0.7));
+            const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.5);
+            keyLight.position.set(6, 10, 8);
+            scene.add(keyLight);
+            const rimAmber = new THREE.PointLight(0xffb700, 1.8, 16);
+            rimAmber.position.set(-5, 3, -4);
+            scene.add(rimAmber);
+            const rimCyan = new THREE.PointLight(0x00f3ff, 1.6, 16);
+            rimCyan.position.set(5, 4, -3);
+            scene.add(rimCyan);
+
+            const grid = new THREE.GridHelper(24, 24, 0xffb700, 0x1b2540);
+            grid.position.y = -0.7;
+            scene.add(grid);
+
+            // Materials
+            const matAluminum = new THREE.MeshStandardMaterial({ color: 0xbcc4d0, metalness: 0.85, roughness: 0.28 });
+            const matBlock = new THREE.MeshStandardMaterial({ color: 0x3b4454, metalness: 0.7, roughness: 0.35, transparent: true, opacity: 0.26, depthWrite: false });
+            const matCrank = new THREE.MeshStandardMaterial({ color: 0x9aa3b2, metalness: 0.92, roughness: 0.22 });
+            const matRod = new THREE.MeshStandardMaterial({ color: 0xc97b42, metalness: 0.85, roughness: 0.3 });
+            const matCam = new THREE.MeshStandardMaterial({ color: 0x00e5ff, metalness: 0.8, roughness: 0.25 });
+            const matTurbo = new THREE.MeshStandardMaterial({ color: 0xb537f2, metalness: 0.75, roughness: 0.3 });
+            const matExhaust = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.88, roughness: 0.35 });
+
+            // Dynamic Engine Container
+            let engineRoot = new THREE.Group();
+            scene.add(engineRoot);
+
+            let interactiveMeshes = [];
+            let animatedCylinders = [];
+            let crankGroup = null;
+            let camGroups = [];
+            let turboWheels = [];
+            let explodeGroups = {};
+
+            function tagPart(mesh, partId) {
+                mesh.userData.partId = partId;
+                interactiveMeshes.push(mesh);
+                return mesh;
+            }
+
+            function buildEngine(type) {
+                scene.remove(engineRoot);
+                engineRoot = new THREE.Group();
+                scene.add(engineRoot);
+                interactiveMeshes = [];
+                animatedCylinders = [];
+                camGroups = [];
+                turboWheels = [];
+
+                const blockGrp = new THREE.Group();
+                const crankGrp = new THREE.Group();
+                const pistonGrp = new THREE.Group();
+                const headGrp = new THREE.Group();
+                const sparkGrp = new THREE.Group();
+                const turboGrp = new THREE.Group();
+
+                engineRoot.add(blockGrp, crankGrp, pistonGrp, headGrp, sparkGrp, turboGrp);
+                explodeGroups = {
+                    block: { grp: blockGrp, dir: new THREE.Vector3(0, 0.35, 0) },
+                    crankshaft: { grp: crankGrp, dir: new THREE.Vector3(0, -1.1, 0) },
+                    pistons: { grp: pistonGrp, dir: new THREE.Vector3(0, 0.65, 0) },
+                    heads: { grp: headGrp, dir: new THREE.Vector3(0, 1.45, 0) },
+                    combustion: { grp: sparkGrp, dir: new THREE.Vector3(0, 1.9, 0) },
+                    turbos: { grp: turboGrp, dir: new THREE.Vector3(0, 0.4, -1.6) }
+                };
+
+                const isW16 = type === 'w16';
+                const numThrows = isW16 ? 8 : 4;
+                const spacing = isW16 ? 0.68 : 0.85;
+                const zStart = -((numThrows - 1) * spacing) / 2;
+                const strokeR = 0.28;
+                const rodLen = 0.95;
+                const vAngle = Math.PI / 4; // 45 deg each side = 90 deg V
+
+                // Crankshaft Spine
+                crankGroup = new THREE.Group();
+                crankGroup.position.set(0, 0.45, 0);
+                crankGrp.add(crankGroup);
+
+                const mainShaftLen = numThrows * spacing + 0.9;
+                const shaftMesh = tagPart(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, mainShaftLen, 20), matCrank), 'crankshaft');
+                shaftMesh.rotation.x = Math.PI / 2;
+                crankGroup.add(shaftMesh);
+
+                // Flywheel
+                const flywheel = tagPart(new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.14, 32), matExhaust), 'crankshaft');
+                flywheel.rotation.x = Math.PI / 2;
+                flywheel.position.z = -mainShaftLen * 0.52;
+                crankGroup.add(flywheel);
+
+                // Engine Block Shell
+                const blockW = isW16 ? 2.55 : 2.1;
+                const blockLen = numThrows * spacing + 0.7;
+                const blockMesh = tagPart(new THREE.Mesh(new THREE.BoxGeometry(blockW, 1.35, blockLen), matBlock), 'block');
+                blockMesh.position.set(0, 1.1, 0);
+                blockGrp.add(blockMesh);
+
+                // Cylinders & Crank Throws
+                const pistonGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.32, 20);
+                const rodGeo = new THREE.BoxGeometry(0.08, rodLen, 0.08);
+                const flashGeo = new THREE.SphereGeometry(0.18, 12, 12);
+
+                const bankAngles = isW16
+                    ? [-vAngle - 0.18, -vAngle + 0.18, vAngle - 0.18, vAngle + 0.18]
+                    : [-vAngle, vAngle];
+
+                for (let t = 0; t < numThrows; t++) {
+                    const z = zStart + t * spacing;
+                    const throwPhase = (t * Math.PI * 0.5) + (isW16 ? (t % 2) * 0.4 : 0);
+
+                    // Counterweight disc
+                    const cw = tagPart(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 16, 1, false, 0, Math.PI), matCrank), 'crankshaft');
+                    cw.rotation.z = Math.PI / 2;
+                    cw.rotation.x = throwPhase;
+                    cw.position.set(0, 0, z);
+                    crankGroup.add(cw);
+
+                    const banksThisThrow = isW16 ? [bankAngles[t % 2 === 0 ? 0 : 1], bankAngles[t % 2 === 0 ? 2 : 3]] : bankAngles;
+                    banksThisThrow.forEach((angle, bIdx) => {
+                        const zOff = z + (bIdx === 0 ? -0.1 : 0.1);
+                        const bankGroup = new THREE.Group();
+                        bankGroup.position.set(0, 0.45, zOff);
+                        bankGroup.rotation.z = angle;
+
+                        const piston = tagPart(new THREE.Mesh(pistonGeo, matAluminum), 'pistons');
+                        bankGroup.add(piston);
+
+                        const rod = tagPart(new THREE.Mesh(rodGeo, matRod), 'pistons');
+                        bankGroup.add(rod);
+
+                        const flashMat = new THREE.MeshBasicMaterial({ color: 0xffb700, transparent: true, opacity: 0.0 });
+                        const flash = tagPart(new THREE.Mesh(flashGeo, flashMat), 'combustion');
+                        flash.position.set(0, strokeR + rodLen + 0.22, 0);
+                        bankGroup.add(flash);
+
+                        pistonGrp.add(bankGroup);
+                        animatedCylinders.push({ piston, rod, flash, flashMat, phase: throwPhase + (bIdx * Math.PI * 0.5), strokeR, rodLen });
+                    });
+                }
+
+                // Overhead Camshafts (Left & Right Banks)
+                [-1, 1].forEach(side => {
+                    const camHolder = new THREE.Group();
+                    camHolder.position.set(side * (isW16 ? 1.15 : 0.96), isW16 ? 1.72 : 1.58, 0);
+                    const camShaft = tagPart(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, mainShaftLen - 0.3, 14), matCam), 'heads');
+                    camShaft.rotation.x = Math.PI / 2;
+                    camHolder.add(camShaft);
+
+                    for (let i = 0; i < numThrows; i++) {
+                        const lobe = tagPart(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.08), matCam), 'heads');
+                        lobe.position.set(0, 0.04, zStart + i * spacing);
+                        lobe.rotation.z = i * 0.8;
+                        camHolder.add(lobe);
+                    }
+                    headGrp.add(camHolder);
+                    camGroups.push(camHolder);
+                });
+
+                // Turbochargers (2 for V8, 4 for W16)
+                const turboCoords = isW16
+                    ? [[-1.1, 1.25, -mainShaftLen * 0.58], [1.1, 1.25, -mainShaftLen * 0.58], [-1.1, 1.95, -mainShaftLen * 0.58], [1.1, 1.95, -mainShaftLen * 0.58]]
+                    : [[-1.05, 1.35, -mainShaftLen * 0.56], [1.05, 1.35, -mainShaftLen * 0.56]];
+
+                turboCoords.forEach(([tx, ty, tz]) => {
+                    const snail = tagPart(new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.14, 14, 28), matTurbo), 'turbos');
+                    snail.position.set(tx, ty, tz);
+                    turboGrp.add(snail);
+
+                    const wheel = tagPart(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.18, 12), matAluminum), 'turbos');
+                    wheel.rotation.x = Math.PI / 2;
+                    wheel.position.set(tx, ty, tz);
+                    turboGrp.add(wheel);
+                    turboWheels.push(wheel);
+                });
+
+                // Update Specs Readout
+                const spec = ENGINE_SPECS[type];
+                document.getElementById('statConfig').textContent = spec.label;
+                document.getElementById('statFiring').textContent = spec.firingOrder.length > 16 ? spec.firingOrder.slice(0, 15) + '...' : spec.firingOrder;
+                document.getElementById('statHp').textContent = spec.hp;
+                showToast(`Loaded ${spec.label} Architecture`);
+            }
+
+            // =========================================================================
+            // INTERACTION & UI
+            // =========================================================================
+            function selectPart(id, focus = true) {
+                const p = PARTS_DB.find(x => x.id === id);
+                if (!p) return;
+                state.selectedId = id;
+                document.getElementById('compBadge').textContent = p.badge;
+                document.getElementById('compSpec').textContent = p.spec;
+                document.getElementById('compName').textContent = p.name.toUpperCase();
+                document.getElementById('compAnalogy').textContent = `Analogy: ${p.analogy}`;
+                document.getElementById('compDesc').textContent = p.desc;
+                document.getElementById('compTech').textContent = p.tech;
+
+                document.querySelectorAll('.dock-btn').forEach(b => {
+                    const on = b.dataset.id === id;
+                    b.classList.toggle('bg-[#ffb700]/20', on);
+                    b.classList.toggle('border-[#ffb700]/60', on);
+                    b.classList.toggle('text-white', on);
+                });
+
+                document.getElementById('inspectorPanel').classList.remove('panel-hidden-right');
+                if (focus) {
+                    state.targetLookAt.set(0, 1.0, 0);
+                    state.targetCamPos.copy(p.camOffset);
+                    state.camLerp = true;
+                }
+
+                if (state.quizActive) {
+                    const q = QUIZ[state.quizIdx % QUIZ.length];
+                    const fb = document.getElementById('quizFeedback');
+                    if (id === q.id) {
+                        if (!state.quizDone) { state.quizScore++; state.quizTotal++; state.quizDone = true; }
+                        fb.textContent = `CORRECT! ${p.name} identified.`;
+                        fb.className = 'text-xs font-mono-tech font-bold text-[#00ff88]';
+                    } else {
+                        if (!state.quizDone) { state.quizTotal++; state.quizDone = true; }
+                        fb.textContent = `That's ${p.name}. Try again!`;
+                        fb.className = 'text-xs font-mono-tech font-bold text-[#ffb700]';
+                    }
+                    document.getElementById('quizScore').textContent = `${state.quizScore}/${state.quizTotal}`;
+                }
+            }
+
+            function buildDock() {
+                const dock = document.getElementById('componentDock');
+                dock.innerHTML = '';
+                PARTS_DB.forEach(p => {
+                    const btn = document.createElement('button');
+                    btn.dataset.id = p.id;
+                    btn.className = 'dock-btn flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium border border-transparent text-slate-300 hover:text-white hover:bg-white/10 transition-all shrink-0';
+                    btn.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${p.accent};box-shadow:0 0 8px ${p.accent}"></span><span class="whitespace-nowrap">${p.name}</span>`;
+                    btn.onclick = () => selectPart(p.id, true);
+                    dock.appendChild(btn);
+                });
+            }
+
+            // Raycasting
+            const raycaster = new THREE.Raycaster();
+            const pointer = new THREE.Vector2();
+            let downPos = { x: 0, y: 0 };
+            renderer.domElement.addEventListener('pointerdown', e => downPos = { x: e.clientX, y: e.clientY });
+            renderer.domElement.addEventListener('pointerup', e => {
+                if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+                pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+                pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                raycaster.setFromCamera(pointer, camera);
+                const hits = raycaster.intersectObjects(interactiveMeshes, false);
+                if (hits.length > 0 && hits[0].object.userData.partId) {
+                    selectPart(hits[0].object.userData.partId, true);
+                }
+            });
+
+            // Buttons & Sliders
+            document.querySelectorAll('.eng-btn').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('.eng-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-[#ffb700]/25', 'text-[#ffb700]', 'border-[#ffb700]/60');
+                        b.classList.add('text-slate-400', 'border-transparent');
+                    });
+                    btn.classList.add('active', 'bg-[#ffb700]/25', 'text-[#ffb700]', 'border-[#ffb700]/60');
+                    btn.classList.remove('text-slate-400', 'border-transparent');
+                    state.engineType = btn.dataset.engine;
+                    buildEngine(state.engineType);
+                };
+            });
+
+            document.getElementById('rpmSlider').oninput = e => {
+                state.rpm = parseInt(e.target.value, 10);
+                document.getElementById('rpmReadout').textContent = state.rpm.toLocaleString();
+            };
+
+            document.getElementById('explodeSlider').oninput = e => {
+                const v = parseInt(e.target.value, 10);
+                state.targetExplode = v / 100;
+                document.getElementById('explodeReadout').textContent = `${v}%`;
+            };
+
+            document.getElementById('btnAssembled').onclick = () => {
+                state.targetExplode = 0;
+                document.getElementById('explodeSlider').value = 0;
+                document.getElementById('explodeReadout').textContent = '0%';
+            };
+
+            document.getElementById('btnExploded').onclick = () => {
+                state.targetExplode = 0.85;
+                document.getElementById('explodeSlider').value = 85;
+                document.getElementById('explodeReadout').textContent = '85%';
+            };
+
+            document.getElementById('btnXray').onclick = e => {
+                state.xray = !state.xray;
+                matBlock.opacity = state.xray ? 0.26 : 0.92;
+                matBlock.depthWrite = !state.xray;
+                e.target.textContent = state.xray ? 'BLOCK: X-RAY' : 'BLOCK: SOLID';
+            };
+
+            document.getElementById('btnAudio').onclick = toggleAudio;
+            document.getElementById('closeInspectorBtn').onclick = () => document.getElementById('inspectorPanel').classList.add('panel-hidden-right');
+            document.getElementById('openInspectorBtn').onclick = () => document.getElementById('inspectorPanel').classList.remove('panel-hidden-right');
+
+            document.getElementById('btnQuiz').onclick = () => {
+                state.quizActive = true; state.quizIdx = 0; state.quizScore = 0; state.quizTotal = 0; state.quizDone = false;
+                document.getElementById('quizBanner').classList.remove('hidden');
+                document.getElementById('quizQuestionText').textContent = `Q1: ${QUIZ[0].q}`;
+                document.getElementById('quizScore').textContent = '0/0';
+            };
+            document.getElementById('closeQuizBtn').onclick = () => {
+                state.quizActive = false;
+                document.getElementById('quizBanner').classList.add('hidden');
+            };
+            document.getElementById('nextQuestionBtn').onclick = () => {
+                state.quizIdx++; state.quizDone = false;
+                const q = QUIZ[state.quizIdx % QUIZ.length];
+                document.getElementById('quizQuestionText').textContent = `Q${state.quizIdx + 1}: ${q.q}`;
+                document.getElementById('quizFeedback').textContent = 'Click the matching 3D engine part!';
+                document.getElementById('quizFeedback').className = 'text-xs font-mono-tech text-slate-400';
+            };
+
+            let toastT;
+            function showToast(m) {
+                const t = document.getElementById('hudToast');
+                t.textContent = m;
+                t.classList.remove('opacity-0');
+                clearTimeout(toastT);
+                toastT = setTimeout(() => t.classList.add('opacity-0'), 1800);
+            }
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // =========================================================================
+            // MAIN 60FPS ANIMATION LOOP
+            // =========================================================================
+            let crankAngle = 0;
+            let lastTime = performance.now();
+            const strokes = ['INTAKE', 'COMPRESS', 'POWER', 'EXHAUST'];
+
+            function animate(now) {
+                requestAnimationFrame(animate);
+                const dt = Math.min((now - lastTime) / 1000, 0.05);
+                lastTime = now;
+
+                // Visual crank speed scaled down slightly from real RPM so pistons are readable
+                const visualRadPerSec = (state.rpm / 60) * 0.65;
+                crankAngle += visualRadPerSec * dt;
+
+                if (crankGroup) crankGroup.rotation.z = crankAngle;
+                camGroups.forEach(c => c.rotation.z = crankAngle * 0.5);
+                turboWheels.forEach(w => w.rotation.y += visualRadPerSec * 4.5 * dt);
+
+                animatedCylinders.forEach(cyl => {
+                    const theta = crankAngle + cyl.phase;
+                    const pinX = Math.sin(theta) * cyl.strokeR;
+                    const pinY = Math.cos(theta) * cyl.strokeR;
+                    const pistonY = pinY + Math.sqrt(Math.max(0.01, cyl.rodLen * cyl.rodLen - pinX * pinX));
+
+                    cyl.piston.position.set(0, pistonY, 0);
+                    cyl.rod.position.set(pinX * 0.5, (pinY + pistonY) * 0.5, 0);
+                    cyl.rod.rotation.z = Math.atan2(pinX, pistonY - pinY);
+
+                    // 4-stroke combustion flash at Top Dead Center every 4π radians
+                    const cyclePos = ((theta % (Math.PI * 4)) + Math.PI * 4) % (Math.PI * 4);
+                    const flashIntensity = cyclePos < 0.45 ? (1 - cyclePos / 0.45) : 0;
+                    cyl.flashMat.opacity = state.rpm > 0 ? flashIntensity * 0.9 : 0;
+                    cyl.flash.scale.setScalar(0.6 + flashIntensity * 0.9);
+                });
+
+                const strokeIdx = Math.floor(((crankAngle % (Math.PI * 4)) + Math.PI * 4) % (Math.PI * 4) / Math.PI);
+                document.getElementById('statStroke').textContent = state.rpm > 0 ? strokes[strokeIdx] : 'IDLE OFF';
+
+                // Smooth Explode
+                state.explode += (state.targetExplode - state.explode) * 0.1;
+                Object.values(explodeGroups).forEach(eg => {
+                    eg.grp.position.copy(eg.dir).multiplyScalar(state.explode);
+                });
+
+                // Smooth Camera Lerp
+                if (state.camLerp) {
+                    camera.position.lerp(state.targetCamPos, 0.08);
+                    controls.target.lerp(state.targetLookAt, 0.08);
+                    if (camera.position.distanceTo(state.targetCamPos) < 0.04) state.camLerp = false;
+                }
+                controls.update();
+
+                updateEngineSound();
+                renderer.render(scene, camera);
+            }
+
+            window.onload = () => {
+                buildDock();
+                buildEngine('v8');
+                selectPart('pistons', false);
+                requestAnimationFrame(animate);
+            };
+        })();
+    </script>
+</body>
+</html>
+"""
+
+with open("v8_w16_engine_3d.html", "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+print("Generated v8_w16_engine_3d.html successfully!")

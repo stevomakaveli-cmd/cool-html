@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newton's Universe</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050816;--panel:rgba(12,18,40,.84);--ink:#eef2ff;--dim:#9aa6c8;--line:rgba(255,255,255,.12);--accent:#38d9ff;--gold:#ffd166;--red:#ff5d7a;--green:#4ade80}
+html.light{--bg:#cfe6ff;--panel:rgba(255,255,255,.9);--ink:#0f1b33;--dim:#4a5878;--line:rgba(15,27,51,.14);--accent:#0369a1;--gold:#a15c00;--red:#c81e45;--green:#15803d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none}
+h1,h2,h3{font-family:'Space Grotesk',system-ui,sans-serif;line-height:1.2}
+button,select{font:inherit;color:inherit;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 12px}
+button:hover,select:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:var(--bg);font-weight:600;border-color:var(--accent)}
+button.go{background:linear-gradient(90deg,#ff5d7a,#ff9f45);color:#fff;border:0;font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 18px 40px rgba(0,0,0,.28)}
+header{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:5;pointer-events:none}
+header>*{pointer-events:auto}
+header h1{font-size:19px;letter-spacing:.04em}
+#tabs{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:6px;max-width:96vw;overflow-x:auto;z-index:6;scrollbar-width:none}
+#tabs button{white-space:nowrap;background:transparent;border-color:transparent}
+#tabs button.on{background:var(--accent)}
+#panel{position:fixed;top:64px;right:14px;bottom:76px;width:350px;overflow-y:auto;padding:18px;z-index:4}
+#panel h2{font-size:21px;margin-bottom:6px}
+#panel p{color:var(--dim);margin-bottom:10px}
+.live{font:700 15px/1.7 'JetBrains Mono',monospace;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;padding:10px 12px;margin:10px 0;white-space:pre-wrap}
+.ctl{margin:9px 0}
+.ctl label{display:flex;justify-content:space-between;font-size:13px}
+.ctl b{font-family:'JetBrains Mono',monospace;color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#note{font-size:13px;margin-top:8px;min-height:20px;color:var(--gold);font-weight:600}
+#card{position:fixed;left:14px;bottom:76px;width:310px;padding:14px 16px;z-index:5}
+#card b{display:block;font:700 18px 'JetBrains Mono',monospace;color:var(--gold);margin-bottom:4px}
+.hidden{display:none!important}
+.opt{display:block;width:100%;text-align:left;margin:7px 0}
+.opt.right{background:var(--green);color:#04210f}.opt.wrong{background:var(--red);color:#fff}
+@media(max-width:760px){
+ header h1{font-size:13px}
+ header button{padding:5px 8px;font-size:12px;white-space:nowrap}
+ #panel{left:8px;right:8px;width:auto;top:auto;bottom:68px;height:44dvh;padding:14px}
+ #card{left:8px;right:8px;width:auto;top:60px;bottom:auto}
+ #panel.min{height:auto;max-height:110px;overflow:hidden}
+}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Animated physics scene"></canvas>
+<header>
+  <h1>🍎 NEWTON'S UNIVERSE</h1>
+  <div style="display:flex;gap:6px">
+    <button id="pause">⏸ Pause</button>
+    <button id="theme">☀️ Light</button>
+    <button id="hide">Panel</button>
+  </div>
+</header>
+<aside id="panel" class="glass"></aside>
+<div id="card" class="glass hidden" role="status"></div>
+<nav id="tabs" class="glass"></nav>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),f=(v,d=1)=>(Math.abs(v)<0.05&&d<2?0:v).toFixed(d);
+let W,H,light=false,paused=false,T=0,scene;
+const C=()=>light?{sky:'#cfe6ff',sky2:'#f4faff',ink:'#0f1b33',dim:'#4a5878',ground:'#7aa86a',soil:'#5c7f50',accent:'#0369a1',gold:'#a15c00',red:'#c81e45',green:'#15803d',grid:'rgba(15,27,51,.14)'}
+              :{sky:'#050816',sky2:'#131c45',ink:'#eef2ff',dim:'#9aa6c8',ground:'#1f3b4d',soil:'#142634',accent:'#38d9ff',gold:'#ffd166',red:'#ff5d7a',green:'#4ade80',grid:'rgba(255,255,255,.12)'};
+
+/* ---------- drawing helpers ---------- */
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function disc(x,y,r,fill){g.fillStyle=fill;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()}
+function box(x,y,w,h,r,fill){g.fillStyle=fill;g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fill()}
+function line(x1,y1,x2,y2,col,w=1){g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+function text(t,x,y,col,size=13,align='center',font='Inter',weight=600){g.fillStyle=col;g.font=`${weight} ${size}px ${font},sans-serif`;g.textAlign=align;g.textBaseline='middle';g.fillText(t,x,y)}
+function arrow(x,y,dx,dy,col,label){
+ const len=Math.hypot(dx,dy);if(len<4)return;
+ const a=Math.atan2(dy,dx),x2=x+dx,y2=y+dy;
+ line(x,y,x2-Math.cos(a)*9,y2-Math.sin(a)*9,col,5);
+ g.fillStyle=col;g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-14*Math.cos(a-.45),y2-14*Math.sin(a-.45));g.lineTo(x2-14*Math.cos(a+.45),y2-14*Math.sin(a+.45));g.fill();
+ if(label)text(label,x2+Math.cos(a)*14,y2+Math.sin(a)*14+(Math.abs(dy)<1?-14:0),col,13,dx<-20?'right':dx>20?'left':'center');
+}
+// the part of the screen not covered by panels
+function stage(){
+ const open=!$('panel').classList.contains('hidden');
+ if(W>760)return{x:0,y:56,w:W-(open?374:0),h:H-130};
+ return{x:0,y:56,w:W,h:H-(open?H*.44:0)-132};
+}
+const STARS=Array.from({length:220},()=>[Math.random(),Math.random(),rnd(.5,1.8),rnd(0,TAU)]);
+const CLOUDS=Array.from({length:9},()=>[Math.random(),Math.random(),rnd(.6,1.5)]);
+function sky(){
+ const c=C(),gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,c.sky);gr.addColorStop(1,c.sky2);g.fillStyle=gr;g.fillRect(0,0,W,H);
+ if(!light)STARS.forEach(s=>{g.globalAlpha=.35+.4*Math.abs(Math.sin(T*.7+s[3]));disc(s[0]*W,s[1]*H,s[2]*.8,'#fff')});
+ g.globalAlpha=1;
+}
+function cloud(x,y,s){g.globalAlpha=light?.9:.09;[[0,0,24],[26,-9,30],[56,0,22],[28,8,30]].forEach(p=>disc(x+p[0]*s,y+p[1]*s,p[2]*s,'#fff'));g.globalAlpha=1}
+function ground(y,offset=0){
+ const c=C();g.fillStyle=c.ground;g.fillRect(0,y,W,H-y);g.fillStyle=c.soil;g.fillRect(0,y+14,W,H-y);
+ for(let x=-((offset%60)+60)%60;x<W;x+=60)line(x,y+5,x+22,y+5,light?'#fff':'rgba(255,255,255,.3)',3);
+}
+function plane(x,y,s,a=0,col='#f8fafc'){
+ g.save();g.translate(x,y);g.rotate(a);g.scale(s,s);
+ g.fillStyle='#64748b';g.beginPath();g.moveTo(-6,-2);g.lineTo(-24,-20);g.lineTo(-14,-20);g.lineTo(12,-2);g.fill();
+ box(-38,-7,76,14,7,col);
+ g.fillStyle='#ef4444';g.beginPath();g.moveTo(-36,-5);g.lineTo(-46,-24);g.lineTo(-34,-24);g.lineTo(-22,-5);g.fill();
+ g.fillStyle='#94a3b8';g.beginPath();g.moveTo(-6,2);g.lineTo(-20,24);g.lineTo(-9,24);g.lineTo(15,2);g.fill();
+ for(let i=-16;i<22;i+=8)disc(i,-1,2,'#0ea5e9');disc(30,-2,3.4,'#0f172a');
+ g.restore();
+}
+function satellite(x,y,s,a){
+ g.save();g.translate(x,y);g.rotate(a);g.scale(s,s);
+ [-31,11].forEach(px=>{box(px,-7,20,14,2,'#2563eb');for(let i=1;i<4;i++)line(px+i*5,-7,px+i*5,7,'#93c5fd',1)});
+ line(-11,0,11,0,'#cbd5e1',2);box(-8,-8,16,16,3,'#f59e0b');line(0,-8,0,-16,'#cbd5e1',2);disc(0,-17,3,'#f8fafc');g.restore();
+}
+function apple(x,y,s,a){
+ g.save();g.translate(x,y);g.rotate(a);g.scale(s,s);disc(-4,1,10,'#ef4444');disc(4,1,10,'#dc2626');disc(-6,-3,3,'#fca5a5');
+ line(0,-7,2,-15,'#78350f',2.5);g.fillStyle='#22c55e';g.beginPath();g.ellipse(8,-12,6,3,-.5,0,TAU);g.fill();g.restore();
+}
+function planet(x,y,r){
+ const gr=g.createRadialGradient(x-r*.3,y-r*.4,r*.1,x,y,r);gr.addColorStop(0,'#60a5fa');gr.addColorStop(1,'#0b3a82');
+ const halo=g.createRadialGradient(x,y,r*.95,x,y,r*1.12);halo.addColorStop(0,'rgba(96,200,255,.45)');halo.addColorStop(1,'rgba(96,200,255,0)');
+ disc(x,y,r*1.12,halo);disc(x,y,r,gr);
+ g.save();g.beginPath();g.arc(x,y,r,0,TAU);g.clip();
+ [[-.4,-.3,.34],[.25,-.55,.22],[.45,.15,.3],[-.15,.5,.26],[-.7,.3,.2]].forEach((b,i)=>{const bx=(((b[0]+T*.02+1.3)%2.6)-1.3);g.fillStyle='#22a06b';g.beginPath();g.ellipse(x+bx*r,y+b[1]*r,b[2]*r,b[2]*r*.6,i,0,TAU);g.fill()});
+ g.restore();
+}
+
+/* ---------- panel helpers ---------- */
+let S={};
+const slider=(id,label,min,max,step,val,unit)=>`<div class="ctl"><label>${label}<b><span id="${id}V">${val}</span> ${unit}</b></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${label}"></div>`;
+function panel(title,intro,body){$('panel').innerHTML=`<h2>${title}</h2><p>${intro}</p>${body}<div id="note"></div>`;$('panel').scrollTop=0}
+function bind(id,key){const el=$(id);S[key]=+el.value;el.oninput=()=>{S[key]=+el.value;$(id+'V').textContent=el.value}}
+const set=(id,v)=>{const e=$(id);if(e&&e.textContent!==v)e.textContent=v};
+function choose(ids,cb){ids.forEach(i=>$(i).onclick=()=>{ids.forEach(j=>$(j).classList.toggle('on',i===j));cb(i)})}
+
+/* ---------- floating formulas ---------- */
+const FORMULAS=[
+['F = m·a','Second law: net force equals mass times acceleration.'],
+['ΣF = 0 ⇒ v constant','First law: with no net force, velocity never changes.'],
+['F₁₂ = −F₂₁','Third law: forces come in equal and opposite pairs on two different objects.'],
+['F = G·m₁m₂ / r²','Universal gravitation. G = 6.674 × 10⁻¹¹ N·m²/kg². Double the distance and the force drops to a quarter.'],
+['W = m·g','Weight is the pull of gravity on a mass. On Earth g ≈ 9.81 m/s².'],
+['p = m·v','Momentum: how hard it is to stop something.'],
+['F·Δt = Δp','Impulse changes momentum. Airbags stretch Δt to shrink F.'],
+['v = u + a·t','Velocity after accelerating for time t from starting velocity u.'],
+['s = u·t + ½a·t²','Distance travelled with constant acceleration.'],
+['v² = u² + 2a·s','Links speed, acceleration and distance without time.'],
+['Eₖ = ½m·v²','Kinetic energy. Twice the speed means four times the energy.'],
+['Eₚ = m·g·h','Gravitational potential energy near the ground.'],
+['g = G·M / r²','Gravity strength at distance r from a planet of mass M.'],
+['v = √(G·M / r)','Speed needed for a circular orbit.'],
+['vₑ = √(2G·M / r)','Escape speed: about 11.2 km/s from Earth\'s surface.'],
+['T² = 4π²r³ / GM','Kepler\'s third law: higher orbits take longer.'],
+['L = ½ρv²·S·Cʟ','Lift on a wing: air density, speed, wing area and lift coefficient.'],
+['D = ½ρv²·S·Cᴅ','Drag from the air. It grows with the square of speed.'],
+['vₜ = √(2mg / ρ·A·Cᴅ)','Terminal velocity: where drag balances weight.'],
+['a = v² / r','Centripetal acceleration, always pointing to the centre of the circle.'],
+['W = F·s','Work done by a force moving something a distance s.'],
+['P = W / t','Power is how fast work gets done.'],
+['Δv = vₑ·ln(m₀/m₁)','The rocket equation, from the third law and momentum.'],
+['τ = r × F','Torque: the turning effect of a force.']];
+const floaters=FORMULAS.map((q,i)=>({q,x:(i%6+rnd(.2,.8))/6,y:(Math.floor(i/6)+rnd(.1,.9))/4,vx:0,vy:-.008,ph:rnd(0,TAU),box:null}));
+function drawFormulas(dt,strong){
+ const c=C(),st=stage();
+ floaters.forEach((o,i)=>{
+  o.x+=o.vx*dt;o.y+=o.vy*dt;if(o.y<-.05){o.y=1.05;o.x=Math.random()}if(o.x<-.1)o.x=1.1;if(o.x>1.1)o.x=-.1;
+  o.box=null;if((!strong&&i%3)||(W<760&&i%2))return;
+  const x=st.x+o.x*st.w+Math.sin(T*.5+o.ph)*14,y=st.y+o.y*st.h,size=(W<760?12:15)+(i%3)*2;
+  g.globalAlpha=strong?.93:.2;
+  text(o.q[0],x,y,i%4===0?c.gold:i%4===1?c.accent:c.ink,size,'center','"JetBrains Mono"',700);
+  if(strong){const w=g.measureText(o.q[0]).width;o.box=[x-w/2-8,y-14,w+16,28,o.q]}
+ });
+ g.globalAlpha=1;
+}
+function showCard(q){$('card').innerHTML=`<b>${q[0]}</b>${q[1]}`;$('card').classList.remove('hidden');clearTimeout(showCard.t);showCard.t=setTimeout(()=>$('card').classList.add('hidden'),7000)}
+
+/* ---------- SCENES ---------- */
+const SCENES={
+universe:{name:'✨ Universe',
+ init(){
+  S={apples:Array.from({length:7},()=>({x:Math.random(),y:rnd(-1,.6),v:rnd(0,.1),a:rnd(0,TAU),s:rnd(.8,1.4)}))};
+  panel('Everything moves by a few rules','In 1687 Isaac Newton published three laws of motion and a law of gravity. They explain falling apples, flying planes and orbiting satellites.',
+   `<p><b>Tap any floating formula</b> to learn what it means. Then try an experiment:</p><div class="row">${['law1','law2','law3','fall','flight','orbit','quiz'].map(k=>`<button data-go="${k}">${SCENES[k].name}</button>`).join('')}</div>`);
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+ },
+ draw(dt){
+  const st=stage(),r=Math.max(st.w,500)*.55,ex=st.x+st.w/2,ey=H+r*.62;
+  CLOUDS.slice(0,5).forEach(c=>cloud(((c[0]*W+T*8*c[2])%(W+200))-100,H*.45+c[1]*H*.25,c[2]));
+  planet(ex,ey,r);
+  [[1.12,.25,0],[1.27,-.17,2.4],[1.42,.12,4.4]].forEach(([k,sp,ph])=>{
+   g.setLineDash([3,9]);g.strokeStyle=C().grid;g.lineWidth=1;g.beginPath();g.arc(ex,ey,r*k,0,TAU);g.stroke();g.setLineDash([]);
+   const a=T*sp*.45+ph,arc=((a%1.5)+1.5)%1.5-2.32;
+   satellite(ex+Math.cos(arc)*r*k,ey+Math.sin(arc)*r*k,.9,arc+Math.PI/2);
+  });
+  [[55,.22,1.1,0],[-38,.4,.7,500]].forEach(([sp,fy,sc,off])=>{
+   const span=W+300,x=((T*sp+off)%span+span)%span-150,y=st.y+st.h*fy+Math.sin(T+off)*8;
+   g.globalAlpha=.6;line(x-Math.sign(sp)*40*sc,y,x-Math.sign(sp)*170*sc,y,'#fff',3*sc);g.globalAlpha=1;
+   g.save();g.translate(x,y);g.scale(Math.sign(sp),1);plane(0,0,sc);g.restore();
+  });
+  S.apples.forEach(a=>{a.v+=.12*dt;a.y+=a.v*dt;a.a+=dt;if(a.y>1.05){a.y=rnd(-.4,0);a.v=0;a.x=Math.random()}apple(st.x+a.x*st.w,a.y*H,a.s,a.a)});
+ }},
+
+law1:{name:'1️⃣ Inertia',
+ init(){
+  S={x:0,v:0,mu:0,trail:[],timer:0};
+  panel('1st law: inertia','An object stays at rest, or keeps moving at the same velocity, unless a net force acts on it.',
+   `<div class="row"><button class="go" id="kick">👊 Kick the puck</button><button id="stop">Reset</button></div>
+    <p>Surface:</p><div class="row"><button id="s0" class="on">🧊 Space / ideal ice</button><button id="s1">🪵 Wood</button><button id="s2">🧶 Carpet</button></div>
+    <div class="live" id="live"></div><p>On Earth things slow down because friction is a force. Remove it and the puck never stops.</p>`);
+  choose(['s0','s1','s2'],i=>S.mu={s0:0,s1:.08,s2:.3}[i]);
+  $('kick').onclick=()=>S.v=Math.min(20,S.v+5);$('stop').onclick=()=>{S.v=0;S.x=0;S.trail=[]};
+ },
+ draw(dt){
+  const c=C(),st=stage(),y=st.y+st.h*.66,ppm=st.w/30;
+  if(S.v>0)S.v=Math.max(0,S.v-S.mu*9.81*dt);S.x+=S.v*dt;
+  S.timer+=dt;if(S.timer>.4){S.timer=0;if(S.v>.05){S.trail.push(S.x);if(S.trail.length>14)S.trail.shift()}}
+  ground(y+26,0);box(0,y+22,W,8,0,S.mu===0?'#a5e8ff':S.mu<.2?'#a9744f':'#8b4a6b');
+  const px=m=>st.x+((m%30)+30)%30*ppm;
+  S.trail.forEach((m,i)=>{g.globalAlpha=(i+1)/S.trail.length*.45;box(px(m)-24,y,48,20,10,c.accent)});g.globalAlpha=1;
+  const x=px(S.x);box(x-30,y-2,60,24,12,c.red);box(x-22,y-8,44,10,5,'#ff9fb0');
+  arrow(x,y-28,S.v*9,0,c.green,S.v>.05?'velocity':'');
+  if(S.v>0&&S.mu)arrow(x,y+44,-30-S.mu*150,0,c.gold,'friction');
+  text('A snapshot every 0.4 s: equal spacing means constant velocity',st.x+st.w/2,y+78,c.dim,12);
+  set('live',`velocity   = ${f(S.v)} m/s\nfriction a = ${f(S.v>0?-S.mu*9.81:0)} m/s²\n${S.v<.05?'At rest: stays at rest':S.mu?'Net force backwards: slowing':'ΣF = 0: speed stays the same'}`);
+ }},
+
+law2:{name:'2️⃣ F = ma',
+ init(){
+  S={x:0,v:0,t:0,hist:[],timer:0};
+  panel('2nd law: F = m × a','Acceleration grows with force and shrinks with mass.',
+   slider('F','Push force',0,1000,10,300,'N')+slider('m','Mass of cart + load',10,200,5,50,'kg')+slider('mu','Friction coefficient μ',0,.6,.02,.1,'')+
+   `<div class="live" id="live"></div><div class="row"><button id="rs" class="go">Restart run</button></div><p>Try doubling the mass, then doubling the force too. What happens to <i>a</i>?</p>`);
+  bind('F','F');bind('m','m');bind('mu','mu');$('rs').onclick=()=>{S.v=0;S.x=0;S.t=0;S.hist=[]};
+ },
+ draw(dt){
+  const c=C(),st=stage(),y=st.y+st.h*.78,fr=S.mu*S.m*9.81,net=S.v>0?S.F-fr:Math.max(0,S.F-fr),a=net/S.m;
+  S.v=Math.max(0,S.v+a*dt);if(S.v>60)S.v=60;S.x+=S.v*dt;S.t+=dt;
+  S.timer+=dt;if(S.timer>.1){S.timer=0;S.hist.push(S.v);if(S.hist.length>100)S.hist.shift()}
+  ground(y,S.x*40);
+  const x=st.x+st.w*.45,size=34+S.m*.35;
+  box(x-50,y-30,100,14,5,'#94a3b8');box(x-size/2,y-30-size,size,size,8,'#d97706');text(`${S.m} kg`,x,y-30-size/2,'#fff',13);
+  [-30,30].forEach(o=>{disc(x+o,y-10,11,'#1e293b');line(x+o,y-10,x+o+Math.cos(S.x*3)*9,y-10+Math.sin(S.x*3)*9,'#cbd5e1',2)});
+  arrow(x+52,y-38,S.F*.17,0,c.green,`${S.F} N`);
+  if(fr&&(S.v>0||S.F))arrow(x-52,y-10,-Math.min(fr,S.v>0?fr:S.F)*.17,0,c.red,'friction');
+  // velocity-time graph
+  const gx=st.x+24,gy=st.y+18,gw=Math.min(330,st.w-48),gh=Math.min(130,st.h*.3);
+  box(gx-8,gy-8,gw+16,gh+28,12,light?'rgba(255,255,255,.7)':'rgba(255,255,255,.06)');
+  const top=Math.max(10,...S.hist)*1.1;
+  line(gx,gy+gh,gx+gw,gy+gh,c.dim);line(gx,gy,gx,gy+gh,c.dim);
+  g.strokeStyle=c.accent;g.lineWidth=3;g.beginPath();S.hist.forEach((v,i)=>g[i?'lineTo':'moveTo'](gx+i/99*gw,gy+gh-v/top*gh));g.stroke();
+  text(`velocity vs time (top = ${f(top,0)} m/s)`,gx+gw/2,gy+gh+11,c.dim,11);
+  set('live',`a = (F − friction) / m\na = (${S.F} − ${f(Math.min(fr,S.v>0?fr:S.F),0)}) / ${S.m}\na = ${f(a,2)} m/s²\nv = ${f(S.v)} m/s`);
+  set('note',S.F<=fr&&S.v<.05&&S.F>0?'The push is not big enough to beat friction.':S.v>=60?'Speed capped at 60 m/s for this demo.':'');
+ }},
+
+law3:{name:'3️⃣ Action–Reaction',
+ init(){S={mode:'sk'};this.ui()},
+ ui(){
+  const sk=S.mode==='sk';
+  panel('3rd law: action and reaction','When A pushes B, B pushes A back just as hard, in the opposite direction.',
+   `<div class="row"><button id="sk" class="${sk?'on':''}">⛸ Skaters</button><button id="rk" class="${sk?'':'on'}">🚀 Rocket</button></div>`+
+   (sk?slider('m1','Blue skater mass',30,120,5,80,'kg')+slider('m2','Pink skater mass',30,120,5,40,'kg')+slider('J','Push impulse',50,300,10,160,'N·s')+`<div class="row"><button id="push" class="go">🤝 Push off!</button></div><div class="live" id="live"></div><p>Same force, same time, so equal and opposite momentum. The lighter skater leaves faster.</p>`
+      :slider('mdot','Fuel burned per second',0,40,1,18,'kg/s')+`<div class="row"><button id="push" class="go">🔥 Ignite</button></div><div class="live" id="live"></div><p>The rocket throws gas down; the gas pushes the rocket up. It needs no air to push against.</p>`));
+  $('sk').onclick=()=>{S={mode:'sk'};this.ui()};$('rk').onclick=()=>{S={mode:'rk'};this.ui()};
+  if(sk){bind('m1','m1');bind('m2','m2');bind('J','J');const reset=()=>Object.assign(S,{x1:0,x2:0,v1:0,v2:0,go:0});reset();
+   $('push').onclick=()=>{reset();S.go=1;S.v1=-S.J/S.m1;S.v2=S.J/S.m2}}
+  else{bind('mdot','mdot');const reset=()=>Object.assign(S,{h:0,v:0,fuel:600,on:false,parts:[]});reset();$('push').onclick=()=>{reset();S.on=true}}
+ },
+ draw(dt){
+  const c=C(),st=stage();
+  if(S.mode==='sk'){
+   const y=st.y+st.h*.72,cx=st.x+st.w/2,ppm=st.w/18;S.x1+=S.v1*dt;S.x2+=S.v2*dt;
+   box(0,y,W,H-y,0,light?'#e0f7ff':'#153a52');
+   const skater=(x,m,col,dir)=>{const k=.7+m/160;g.save();g.translate(x,y);g.scale(k,k);
+    line(-10,0,0,-30,col,8);line(10,0,0,-30,col,8);line(0,-30,0,-68,col,13);disc(0,-82,13,'#c68642');
+    line(0,-60,dir*(S.go&&Math.abs(S.x2)<.4?30:18),-55,col,7);line(-18,3,-2,3,'#334155',3);line(2,3,18,3,'#334155',3);g.restore();text(`${m} kg`,x,y+20,c.ink)};
+   const a=cx-26+S.x1*ppm,b=cx+26+S.x2*ppm;skater(a,S.m1,'#2563eb',1);skater(b,S.m2,'#ec4899',-1);
+   if(S.go){const len=Math.min(130,S.J*.45);arrow(a,y-130,-len,0,c.red,'F on blue');arrow(b,y-130,len,0,c.red,'F on pink')}
+   if(Math.abs(S.x1)>10||Math.abs(S.x2)>10){S.v1=S.v2=0}
+   set('live',S.go?`blue p = ${S.m1} × (−${f(S.J/S.m1,2)}) = −${S.J}\npink p = ${S.m2} × (+${f(S.J/S.m2,2)}) = +${S.J}\ntotal momentum = 0 ✔`:`Before the push:\ntotal momentum = 0`);
+  }else{
+   const dry=400,ve=2000,m=dry+S.fuel,burning=S.on&&S.fuel>0&&S.mdot>0,Th=burning?S.mdot*ve:0,a=Th/m-9.81;
+   if(S.on){S.v+=a*dt;S.h+=S.v*dt;if(burning)S.fuel=Math.max(0,S.fuel-S.mdot*dt);if(S.h<=0){S.h=0;if(S.v<0){S.v=0;if(!burning&&S.fuel<=0)S.on=false}}}
+   const gy=st.y+st.h-10,x=st.x+st.w/2,y=gy-Math.min(st.h*.45,S.h*2)-46,cam=Math.max(0,S.h*2-st.h*.45);
+   CLOUDS.forEach(k=>cloud(k[0]*W,((k[1]*H+cam*.5*k[2])%(H+80))-40,k[2]));
+   if(cam<200)ground(gy+cam,0);
+   if(burning)for(let i=0;i<4;i++)S.parts.push({x:x+rnd(-7,7),y:y+40,vx:rnd(-25,25),vy:rnd(180,330),l:1});
+   S.parts=S.parts.filter(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt*1.6;if(p.l>0){g.globalAlpha=p.l;disc(p.x,p.y,4+6*(1-p.l),p.l>.6?'#ffd166':'#ff5d3a')}return p.l>0});g.globalAlpha=1;
+   box(x-15,y-40,30,78,8,'#e2e8f0');g.fillStyle='#ef4444';g.beginPath();g.moveTo(x-15,y-36);g.quadraticCurveTo(x,y-90,x+15,y-36);g.fill();
+   disc(x,y-16,7,'#38bdf8');[-1,1].forEach(s=>{g.beginPath();g.moveTo(x+s*15,y+14);g.lineTo(x+s*30,y+44);g.lineTo(x+s*15,y+38);g.fill()});
+   if(burning){arrow(x+46,y,0,-Th/550,c.green,'thrust');arrow(x-46,y+10,0,m*9.81/550,c.red,'weight')}
+   set('live',`thrust = ṁ × vₑ = ${f(Th/1000)} kN\nweight = m × g = ${f(m*9.81/1000)} kN\na = ${f(S.on?a:0)} m/s²\nheight ${f(S.h,0)} m   speed ${f(S.v,0)} m/s\nfuel ${f(S.fuel,0)} kg`);
+   set('note',burning&&a<=0&&S.h<=0?'Thrust is less than weight: no lift-off. Burn faster.':S.on&&!S.fuel?'Fuel gone. Gravity takes over.':'');
+  }
+ }},
+
+fall:{name:'🍎 Falling',
+ init(){
+  S={g:9.81,rho:1.225,air:true,slow:false,objs:null};
+  this.OBJ=[['🔨','Hammer',1,.004],['🪶','Feather',.005,.01],['🧍','Skydiver',80,.7],['🪂','Parachute',80,30]];
+  panel('Falling objects','Without air, everything falls with the same acceleration, whatever its mass.',
+   `<p>Where?</p><div class="row"><button id="pE" class="on">Earth</button><button id="pM">Moon</button><button id="pR">Mars</button><button id="pJ">Jupiter</button></div>`+
+   slider('h','Drop height',5,300,5,50,'m')+`<div class="row"><button id="air" class="on">💨 Air: ON</button><button id="slow">🐢 Slow motion</button><button id="drop" class="go">⬇ Drop!</button></div><div class="live" id="live"></div>`);
+  bind('h','h');const reset=()=>{S.objs=this.OBJ.map(o=>({y:0,v:0,t:0,done:false}));S.go=false};reset();
+  $('h').addEventListener('input',reset);
+  choose(['pE','pM','pR','pJ'],i=>{[S.g,S.rho]={pE:[9.81,1.225],pM:[1.62,0],pR:[3.72,.02],pJ:[24.79,.16]}[i];reset()});
+  $('air').onclick=()=>{S.air=!S.air;$('air').classList.toggle('on',S.air);$('air').textContent=`💨 Air: ${S.air?'ON':'OFF'}`;reset()};
+  $('slow').onclick=()=>{S.slow=!S.slow;$('slow').classList.toggle('on',S.slow)};
+  $('drop').onclick=()=>{reset();S.go=true};
+ },
+ draw(dt){
+  const c=C(),st=stage(),top=st.y+44,bot=st.y+st.h-44,colW=st.w/4,rho=S.air?S.rho:0;
+  ground(bot+18,0);
+  if(S.go)for(let k=0;k<20;k++){const d=dt*(S.slow?.25:1)/20;S.objs.forEach((o,i)=>{if(o.done)return;const[, ,m,cda]=this.OBJ[i];
+   o.v=(o.v+S.g*d)/(1+.5*rho*cda*o.v*d/m);o.y+=o.v*d;o.t+=d;if(o.y>=S.h){o.y=S.h;o.done=true}})}
+  for(let i=0;i<=5;i++){const y=top+(bot-top)*i/5;line(st.x+40,y,st.x+st.w-8,y,c.grid);text(`${f(S.h*(1-i/5),0)} m`,st.x+22,y,c.dim,11)}
+  S.objs.forEach((o,i)=>{const[ic,name]=this.OBJ[i],x=st.x+colW*(i+.5)+10,y=top+(bot-top)*o.y/S.h,wob=i===1&&rho&&!o.done&&S.go?Math.sin(T*5)*14:0;
+   g.font='34px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=c.ink;g.fillText(ic,x+wob,y);
+   if(S.go&&!o.done)arrow(x+28,y,0,Math.min(70,o.v*1.6),c.green);
+   text(name,x,st.y+14,c.ink,12);text(o.done?`${f(o.t,2)} s`:S.go?`${f(o.v)} m/s`:'',x,bot+32,o.done?c.gold:'#fff',13)});
+  const ideal=Math.sqrt(2*S.h/S.g);
+  set('live',`g = ${S.g} m/s²\nno-air time: t = √(2h/g)\n= √(2×${S.h}/${S.g}) = ${f(ideal,2)} s\nimpact speed = ${f(S.g*ideal)} m/s`);
+  set('note',!rho?'No air: all four land together.':S.go&&S.objs.every(o=>o.done)?'Air resistance separated them. Now try with air off.':'');
+ }},
+
+flight:{name:'✈️ Flight',
+ init(){
+  S={x:0,h:0,vx:0,vy:0,thr:0,pitch:0};
+  panel('Fly the plane','Four forces: thrust, drag, lift and weight. Take off with full throttle, then raise the nose at about 110 km/h.',
+   slider('thr','Throttle',0,100,1,0,'%')+slider('pitch','Nose angle (pitch)',-10,22,1,0,'°')+
+   `<div class="row"><button id="to" class="go">🛫 Auto take-off</button><button id="rs">Reset</button></div><div class="live" id="live"></div>`);
+  bind('thr','thr');bind('pitch','pitch');
+  const put=(k,v)=>{S[k]=v;$(k).value=v;$(k+'V').textContent=v};
+  $('to').onclick=()=>{S.auto=true;put('thr',100)};$('rs').onclick=()=>this.init();
+  ['thr','pitch'].forEach(k=>$(k).addEventListener('input',()=>S.auto=false));S.put=put;
+ },
+ draw(dt){
+  const c=C(),st=stage(),m=1100,A=16,W_=m*9.81;
+  if(S.auto){const want=Math.hypot(S.vx,S.vy)<31?0:S.h<120?9:5;if(S.pitch!==want)S.put('pitch',S.pitch+Math.sign(want-S.pitch))}
+  const v=Math.hypot(S.vx,S.vy),path=v>1?Math.atan2(S.vy,S.vx):0,th=S.pitch*Math.PI/180,al=(th-path)*180/Math.PI,stall=al>16;
+  const CL=stall?Math.max(.5,1.9-(al-16)*.12):clamp(.3+.1*al,-.8,1.9),CD=.032+CL*CL/18+(stall?.18:0);
+  const rho=1.225*Math.exp(-S.h/8500),q=.5*rho*v*v,L=q*A*CL,D=q*A*CD,Th=S.thr/100*3200*rho/1.225;
+  let ax=(Th*Math.cos(th)-D*Math.cos(path)-L*Math.sin(path))/m,ay=(Th*Math.sin(th)-D*Math.sin(path)+L*Math.cos(path))/m-9.81;
+  const onGround=S.h<=0;
+  if(onGround){const n=Math.max(0,W_-L);ax-=(S.vx>0?.04*n/m:0);if(ay<0)ay=0}
+  S.vx=Math.max(0,S.vx+ax*dt);S.vy+=ay*dt;S.x+=S.vx*dt;S.h+=S.vy*dt;
+  let landed='';if(S.h<=0){if(S.vy<-4)landed='Hard landing! Come down more gently.';S.h=0;S.vy=Math.max(0,S.vy)}
+  if(landed)S.msg={t:T+3,s:landed};
+  const px=st.x+st.w*.4,base=st.y+st.h-(W<760?90:30),lift=Math.min(st.h*.48,S.h*3),py=base-22-lift,cam=Math.max(0,S.h*3-st.h*.48);
+  CLOUDS.forEach(k=>cloud(((k[0]*(W+200)-S.x*3*k[2])%(W+200)+W+200)%(W+200)-100,((k[1]*H*.8+cam*.4*k[2])%(H+100))-50,k[2]));
+  if(cam<160)ground(base+cam,S.x*8);
+  plane(px,py,1.5,-th);
+  const zoom=Math.min(1,st.h/420),k=110*zoom/W_,len=v2=>Math.min(150*zoom,v2*k);
+  arrow(px,py,0,len(W_),c.red,'weight');
+  if(L>200)arrow(px,py,-Math.sin(path)*len(L),-Math.cos(path)*len(L),c.green,'lift');
+  if(Th>0)arrow(px+56,py-Math.sin(th)*56,Math.cos(th)*len(Th*3),-Math.sin(th)*len(Th*3),c.accent,'thrust');
+  if(D>50)arrow(px-66,py+Math.sin(th)*50,-Math.cos(path)*len(D*3),Math.sin(path)*len(D*3),c.gold,'drag');
+  set('live',`speed  ${f(v*3.6,0)} km/h\nheight ${f(S.h,0)} m\nangle of attack ${f(onGround?S.pitch:al)}°\nL = ½ρv²SCʟ = ${f(L/1000)} kN\nW = mg = ${f(W_/1000)} kN\nD = ${f(D/1000)} kN   T = ${f(Th/1000)} kN`);
+  set('note',S.msg&&T<S.msg.t?S.msg.s:stall&&!onGround?'⚠ STALL! Lower the nose.':!onGround&&L>W_*1.05?'Lift beats weight: climbing.':'');
+  $('note').style.color=stall&&!onGround?c.red:'';
+  text('Force arrows: thrust and drag drawn 3× longer to be visible',st.x+st.w/2,st.y+12,c.dim,11);
+ }},
+
+orbit:{name:'🛰 Satellites',
+ init(){
+  S={shots:[],warp:400,h:400,v:7.67,view:0};
+  panel('Newton\'s cannonball','An orbit is falling and missing. Fire sideways fast enough and the ground curves away as fast as you fall.',
+   slider('h','Launch height',200,3000,50,400,'km')+slider('v','Launch speed',3,12,.01,7.67,'km/s')+
+   `<div class="row"><button id="fire" class="go">🚀 Launch</button><button id="circ">Set circular speed</button><button id="clr">Clear</button></div>
+    <div class="row"><button id="p1">Crash</button><button id="p2">Circle</button><button id="p3">Ellipse</button><button id="p4">Escape</button></div><div class="live" id="live"></div>`);
+  bind('h','h');bind('v','v');
+  const put=(k,val)=>{S[k]=val;$(k).value=val;$(k+'V').textContent=val};
+  const fire=()=>{const r=6371+S.h;S.shots.push({x:0,y:-r,vx:S.v,vy:0,trail:[],t:0,dead:false,swept:0,hue:(S.shots.length*67+40)%360,v0:S.v,r0:r});if(S.shots.length>6)S.shots.shift()};
+  const circ=()=>+Math.sqrt(398600/(6371+S.h)).toFixed(2);
+  $('fire').onclick=fire;$('circ').onclick=()=>put('v',circ());$('clr').onclick=()=>S.shots=[];
+  [['p1',()=>6],['p2',circ],['p3',()=>+(circ()*1.18).toFixed(2)],['p4',()=>+(circ()*1.43).toFixed(2)]].forEach(([id,fn])=>$(id).onclick=()=>{put('v',fn());fire()});
+  fire();
+ },
+ draw(dt){
+  const c=C(),st=stage(),cx=st.x+st.w/2,cy=st.y+st.h/2,GM=398600;
+  let far=10500;S.shots.forEach(s=>{if(!s.dead)far=Math.max(far,Math.min(30000,Math.hypot(s.x,s.y)*1.1))});
+  S.view=S.view?S.view+(far-S.view)*.04:far;
+  const k=Math.min(st.w,st.h)/2/S.view;
+  planet(cx,cy,6371*k);
+  S.shots.forEach(s=>{
+   if(!s.dead){const n=40,d=S.warp*dt/n;
+    for(let i=0;i<n;i++){let r=Math.hypot(s.x,s.y),a=-GM/(r*r*r);s.vx+=a*s.x*d/2;s.vy+=a*s.y*d/2;s.x+=s.vx*d;s.y+=s.vy*d;r=Math.hypot(s.x,s.y);a=-GM/(r*r*r);s.vx+=a*s.x*d/2;s.vy+=a*s.y*d/2;s.t+=d;if(r<6371){s.dead=true;break}if(r>60000){s.dead=true;s.gone=true;break}}
+    const last=s.trail[s.trail.length-1];if(!last||Math.hypot(s.x-last[0],s.y-last[1])>150){s.trail.push([s.x,s.y]);if(s.trail.length>500)s.trail.shift()}}
+   g.strokeStyle=`hsl(${s.hue},90%,${light?38:65}%)`;g.lineWidth=2;g.beginPath();s.trail.forEach((p,i)=>g[i?'lineTo':'moveTo'](cx+p[0]*k,cy+p[1]*k));g.lineTo(cx+s.x*k,cy+s.y*k);g.stroke();
+   const x=cx+s.x*k,y=cy+s.y*k;
+   if(s.dead&&!s.gone){disc(x,y,6,'#ff9f45');disc(x,y,3,'#fff')}else if(!s.gone){satellite(x,y,.8,Math.atan2(s.y,s.x)+Math.PI/2)}
+  });
+  const s=S.shots[S.shots.length-1],r0=6371+S.h,vc=Math.sqrt(GM/r0),ve=Math.SQRT2*vc;
+  if(s&&!s.dead){const r=Math.hypot(s.x,s.y),x=cx+s.x*k,y=cy+s.y*k;arrow(x,y,-s.x/r*50,-s.y/r*50,c.red,'gravity');arrow(x,y,s.vx*7,s.vy*7,c.green,'velocity')}
+  let verdict='';
+  if(s){const E=s.v0*s.v0/2-GM/s.r0,a=-GM/(2*E),other=2*a-s.r0;
+   verdict=E>=0?'Escape! It never comes back.':Math.min(s.r0,other)<6371?'Too slow: it hits the Earth.':Math.abs(other-s.r0)<250?`Near-circular orbit, ${f(TAU*Math.sqrt(a**3/GM)/60,0)} min per lap`:`Elliptical orbit, ${f(TAU*Math.sqrt(a**3/GM)/60,0)} min per lap`}
+  set('live',`circular  v = √(GM/r) = ${f(vc,2)} km/s\nescape    v = √2 × that = ${f(ve,2)} km/s\ngravity up there = ${f(GM/r0/r0*1000,2)} m/s²`+(s&&!s.dead?`\nnow: ${f(Math.hypot(s.vx,s.vy),2)} km/s at ${f(Math.hypot(s.x,s.y)-6371,0)} km`:''));
+  set('note',verdict);
+  text(`Time runs ${S.warp}× faster`,cx,st.y+st.h-6,c.dim,11);
+ }},
+
+quiz:{name:'🧠 Quiz',
+ Q:[
+  ['A hockey puck slides on frictionless ice with no push. What happens?',['It keeps the same velocity','It slows and stops','It speeds up','It curves'],'First law: no net force, no change in velocity.'],
+  ['A 10 kg box has a net force of 50 N. Its acceleration is…',['5 m/s²','500 m/s²','0.2 m/s²','60 m/s²'],'a = F/m = 50/10.'],
+  ['A truck hits a fly. Which feels the bigger force?',['Both feel the same force','The truck','The fly','Neither feels any'],'Third law. The fly just has far less mass, so far more acceleration.'],
+  ['On the Moon, with no air, a hammer and a feather are dropped together. Which lands first?',['They land together','The hammer','The feather','Neither falls'],'Apollo 15 astronaut David Scott showed this in 1971.'],
+  ['Why do astronauts on the space station float?',['They are falling around the Earth','There is no gravity there','The station has no air','They are too far from the Sun'],'Gravity there is still about 89% of its surface strength.'],
+  ['You double the distance between two planets. Gravity between them becomes…',['One quarter','One half','Double','Zero'],'Inverse square law.'],
+  ['A plane flies level at constant speed. The forces on it are…',['Balanced: net force zero','Lift bigger than weight','Thrust bigger than drag','Only gravity'],'Constant velocity means zero net force.'],
+  ['What pushes a rocket forward in space?',['The gas it throws backwards pushes back','Air behind it','Gravity','The vacuum sucks it'],'Third law.'],
+  ['A 70 kg person on Earth weighs about…',['687 N','70 N','7 N','9.81 N'],'W = mg = 70 × 9.81.']],
+ init(){S={order:this.Q.map((_,i)=>i).sort(()=>Math.random()-.5),i:0,score:0};this.ask()},
+ ask(){
+  if(S.i>=S.order.length){panel('Your score',`You got <b>${S.score} of ${this.Q.length}</b>. ${S.score>=8?'Newton would be proud!':S.score>=5?'Solid. Replay the experiments for the rest.':'Play with the experiments, then try again.'}`,`<div class="row"><button class="go" id="again">Play again</button></div>`);$('again').onclick=()=>this.init();return}
+  const[q,o,why]=this.Q[S.order[S.i]],opts=o.slice().sort(()=>Math.random()-.5);
+  panel(`Question ${S.i+1} of ${this.Q.length}`,q,opts.map(t=>`<button class="opt">${t}</button>`).join('')+`<div id="after"></div>`);
+  const bs=[...document.querySelectorAll('.opt')];
+  bs.forEach(b=>b.onclick=()=>{const ok=b.textContent===o[0];if(ok)S.score++;else b.classList.add('wrong');bs.forEach(x=>{x.disabled=true;if(x.textContent===o[0])x.classList.add('right')});
+   $('after').innerHTML=`<p><b>${ok?'Correct!':'Not quite.'}</b> ${why}</p><button class="go" id="nx">Next →</button>`;$('nx').onclick=()=>{S.i++;this.ask()};$('nx').scrollIntoView({block:'nearest'})});
+ },
+ draw(dt){const st=stage(),x=st.x+st.w/2,y=st.y+st.h/2,r=Math.min(st.w,st.h)*.2;planet(x,y,r);const a=T*.6;satellite(x+Math.cos(a)*r*1.7,y+Math.sin(a)*r*.7,1.2,a+1.6);apple(x,y-r*1.6+((T*40)%(r*.6)),1.6,0)}
+}
+};
+
+/* ---------- app ---------- */
+let key;
+function go(k){key=k;scene=SCENES[k];$('card').classList.add('hidden');$('panel').classList.remove('hidden');$('note')&&($('note').style.color='');scene.init();
+ document.querySelectorAll('#tabs button').forEach(b=>{const on=b.dataset.k===k;b.classList.toggle('on',on);if(on)$('tabs').scrollTo({left:b.offsetLeft-$('tabs').clientWidth/2+b.offsetWidth/2,behavior:'smooth'})})}
+Object.entries(SCENES).forEach(([k,s])=>{const b=document.createElement('button');b.textContent=s.name;b.dataset.k=k;b.onclick=()=>go(k);$('tabs').appendChild(b)});
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶ Play':'⏸ Pause'};
+$('hide').onclick=()=>$('panel').classList.toggle('hidden');
+function theme(v){light=v;document.documentElement.classList.toggle('light',v);$('theme').textContent=v?'🌙 Dark':'☀️ Light';try{localStorage.setItem('newton-theme',v?'light':'dark')}catch(e){}}
+$('theme').onclick=()=>theme(!light);
+cv.addEventListener('pointerdown',e=>{const hit=floaters.find(o=>o.box&&e.clientX>=o.box[0]&&e.clientX<=o.box[0]+o.box[2]&&e.clientY>=o.box[1]&&e.clientY<=o.box[1]+o.box[3]);if(hit)showCard(hit.box[4])});
+cv.addEventListener('pointermove',e=>{cv.style.cursor=floaters.some(o=>o.box&&e.clientX>=o.box[0]&&e.clientX<=o.box[0]+o.box[2]&&e.clientY>=o.box[1]&&e.clientY<=o.box[1]+o.box[3])?'pointer':''});
+function resize(){W=innerWidth;H=innerHeight;const d=Math.min(devicePixelRatio||1,2);cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);resize();
+let saved;try{saved=localStorage.getItem('newton-theme')}catch(e){}
+theme(saved==='light');go('universe');
+let last=performance.now();
+(function loop(now){
+ const dt=paused?0:clamp((now-last)/1000,0,.05);last=now;T+=dt;
+ sky();if(key!=='universe')drawFormulas(dt,false);scene.draw(dt);if(key==='universe')drawFormulas(dt,true);
+ requestAnimationFrame(loop);
+})(last);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050816;--panel:rgba(12,18,40,.84);--ink:#eef2ff;--dim:#9aa6c8;--line:rgba(255,255,255,.12);--accent:#38d9ff;--gold:#ffd166;--red:#ff5d7a;--green:#4ade80}
+html.light{--bg:#cfe6ff;--panel:rgba(255,255,255,.9);--ink:#0f1b33;--dim:#4a5878;--line:rgba(15,27,51,.14);--accent:#0369a1;--gold:#a15c00;--red:#c81e45;--green:#15803d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none}
+h1,h2,h3{font-family:'Space Grotesk',system-ui,sans-serif;line-height:1.2}
+button,select{font:inherit;color:inherit;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 12px}
+button:hover,select:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:var(--bg);font-weight:600;border-color:var(--accent)}
+button.go{background:linear-gradient(90deg,#ff5d7a,#ff9f45);color:#fff;border:0;font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 18px 40px rgba(0,0,0,.28)}
+header{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:5;pointer-events:none}
+header>*{pointer-events:auto}
+header h1{font-size:19px;letter-spacing:.04em}
+#tabs{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:6px;max-width:96vw;overflow-x:auto;z-index:6;scrollbar-width:none}
+#tabs button{white-space:nowrap;background:transparent;border-color:transparent}
+#tabs button.on{background:var(--accent)}
+#panel{position:fixed;top:64px;right:14px;bottom:76px;width:350px;overflow-y:auto;padding:18px;z-index:4}
+#panel h2{font-size:21px;margin-bottom:6px}
+#panel p{color:var(--dim);margin-bottom:10px}
+.live{font:700 15px/1.7 'JetBrains Mono',monospace;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;padding:10px 12px;margin:10px 0;white-space:pre-wrap}
+.ctl{margin:9px 0}
+.ctl label{display:flex;justify-content:space-between;font-size:13px}
+.ctl b{font-family:'JetBrains Mono',monospace;color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#note{font-size:13px;margin-top:8px;min-height:20px;color:var(--gold);font-weight:600}
+.ctl input[type=number],.ctl select{width:100%;margin-top:3px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit}
+html.light .opt.right{color:#fff}
+#card{position:fixed;left:14px;bottom:76px;width:310px;padding:14px 16px;z-index:5}
+#card b{display:block;font:700 18px 'JetBrains Mono',monospace;color:var(--gold);margin-bottom:4px}
+.hidden{display:none!important}
+.opt{display:block;width:100%;text-align:left;margin:7px 0}
+.opt.right{background:var(--green);color:#04210f}.opt.wrong{background:var(--red);color:#fff}
+@media(max-width:760px){
+ header h1{font-size:13px}
+ header button{padding:5px 8px;font-size:12px;white-space:nowrap}
+ #panel{left:8px;right:8px;width:auto;top:auto;bottom:68px;height:44dvh;padding:14px}
+ .ctl input[type=number],.ctl select{width:100%;margin-top:3px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit}
+html.light .opt.right{color:#fff}
+#card{left:8px;right:8px;width:auto;top:60px;bottom:auto}
+ #panel.min{height:auto;max-height:110px;overflow:hidden}
+}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Animated light and optics experiments"></canvas>
+<header>
+  <h1>💡 LIGHT LAB</h1>
+  <div style="display:flex;gap:6px">
+    <button id="pause">⏸ Pause</button>
+    <button id="theme">☀️ Light</button>
+    <button id="hide">Panel</button>
+  </div>
+</header>
+<aside id="panel" class="glass"></aside>
+<div id="card" class="glass hidden" role="status"></div>
+<nav id="tabs" class="glass"></nav>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+const TAU=Math.PI*2,RAD=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),f=(v,d=1)=>(Math.abs(v)<0.005?0:v).toFixed(d);
+const CLIGHT=299792458;
+let W,H,light=false,paused=false,T=0,scene,key,S={};
+const C=()=>light?{sky:'#e4f1ff',sky2:'#f8fbff',ink:'#0f1b33',dim:'#4a5878',accent:'#0369a1',gold:'#a15c00',red:'#c81e45',green:'#15803d',grid:'rgba(15,27,51,.18)',beam:'#d61f45',glass:'rgba(30,120,200,.16)'}
+              :{sky:'#04060f',sky2:'#0e1533',ink:'#eef2ff',dim:'#9aa6c8',accent:'#38d9ff',gold:'#ffd166',red:'#ff5d7a',green:'#4ade80',grid:'rgba(255,255,255,.16)',beam:'#ff3b5c',glass:'rgba(120,200,255,.14)'};
+
+/* ---------- drawing ---------- */
+function disc(x,y,r,fill){g.fillStyle=fill;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()}
+function box(x,y,w,h,r,fill){g.fillStyle=fill;g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fill()}
+function line(x1,y1,x2,y2,col,w=1,dash){g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function poly(pts,fill,stroke,w=2){g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](p[0],p[1]));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=w;g.stroke()}}
+function text(t,x,y,col,size=13,align='center',font='Inter',weight=600){g.fillStyle=col;g.font=`${weight} ${size}px ${font},sans-serif`;g.textAlign=align;g.textBaseline='middle';g.fillText(t,x,y)}
+// a glowing light ray with pulses travelling along it
+function ray(x1,y1,x2,y2,col,w=2.5,alpha=1){
+ g.globalAlpha=alpha*.22;line(x1,y1,x2,y2,col,w*4);g.globalAlpha=alpha;line(x1,y1,x2,y2,col,w);
+ const len=Math.hypot(x2-x1,y2-y1);if(len<20)return;
+ g.lineDashOffset=-T*70;line(x1,y1,x2,y2,light?'#fff':'rgba(255,255,255,.85)',w*.5,[5,23]);g.lineDashOffset=0;
+ const a=Math.atan2(y2-y1,x2-x1),mx=(x1+x2)/2,my=(y1+y2)/2;
+ if(len>60)poly([[mx+7*Math.cos(a),my+7*Math.sin(a)],[mx-6*Math.cos(a-.7),my-6*Math.sin(a-.7)],[mx-6*Math.cos(a+.7),my-6*Math.sin(a+.7)]],col);
+ g.globalAlpha=1;
+}
+function torch(x,y,a){g.save();g.translate(x,y);g.rotate(a);box(-46,-11,46,22,6,'#64748b');box(-10,-13,12,26,3,'#cbd5e1');disc(-28,0,4,'#ff5d7a');g.restore()}
+function arc(x,y,r,a0,a1,col,label){g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.arc(x,y,r,Math.min(a0,a1),Math.max(a0,a1));g.stroke();const m=(a0+a1)/2;text(label,x+Math.cos(m)*(r+22),y+Math.sin(m)*(r+16),col,13)}
+function stage(){
+ const open=!$('panel').classList.contains('hidden');
+ if(W>760)return{x:0,y:56,w:W-(open?374:0),h:H-132};
+ return{x:0,y:56,w:W,h:H-(open?H*.44:0)-132};
+}
+const STARS=Array.from({length:150},()=>[Math.random(),Math.random(),Math.random()*1.2+.4,Math.random()*TAU]);
+function background(){
+ const c=C(),gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,c.sky);gr.addColorStop(1,c.sky2);g.fillStyle=gr;g.fillRect(0,0,W,H);
+ if(!light){STARS.forEach(s=>{g.globalAlpha=.18+.3*Math.abs(Math.sin(T*.7+s[3]));disc(s[0]*W,s[1]*H,s[2],'#fff')});g.globalAlpha=1}
+}
+
+/* ---------- panel helpers ---------- */
+const slider=(id,label,min,max,step,val,unit)=>`<div class="ctl"><label>${label}<b><span id="${id}V">${val}</span> ${unit}</b></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${label}"></div>`;
+function panel(title,intro,body){$('panel').innerHTML=`<h2>${title}</h2><p>${intro}</p>${body}<div id="note"></div>`;$('panel').scrollTop=0}
+function bind(id){const el=$(id);S[id]=+el.value;el.oninput=()=>{S[id]=+el.value;$(id+'V').textContent=el.value}}
+function put(id,v){S[id]=v;const e=$(id);if(e){e.value=v;$(id+'V').textContent=v}}
+const set=(id,v)=>{const e=$(id);if(e&&e.textContent!==v)e.textContent=v};
+function choices(list,current,cb){ // list: [[id,label]]
+ setTimeout(()=>list.forEach(([id])=>$('ch-'+id).onclick=()=>{list.forEach(([j])=>$('ch-'+j).classList.toggle('on',j===id));cb(id)}));
+ return`<div class="row">${list.map(([id,l])=>`<button id="ch-${id}" class="${id===current?'on':''}">${l}</button>`).join('')}</div>`;
+}
+
+/* ---------- floating formulas ---------- */
+const FORMULAS=[
+['θᵢ = θᵣ','Law of reflection: the angle of incidence equals the angle of reflection, both measured from the normal.'],
+['n₁ sin θ₁ = n₂ sin θ₂','Snell\'s law of refraction.'],
+['n = c / v','Refractive index: how much slower light travels in a material.'],
+['sin θc = n₂ / n₁','Critical angle. Beyond it, light is totally internally reflected (needs n₁ > n₂).'],
+['1/f = 1/u + 1/v','Mirror and thin-lens formula. u = object distance, v = image distance.'],
+['m = −v / u','Magnification. Negative means the image is upside down.'],
+['f = R / 2','A spherical mirror\'s focal length is about half its radius of curvature.'],
+['P = 1 / f','Lens power in dioptres, with f in metres. This is what an optician prescribes.'],
+['c = 299,792,458 m/s','The speed of light in a vacuum.'],
+['c = f · λ','Speed = frequency × wavelength.'],
+['E = h · f','Energy of one photon. h is Planck\'s constant.'],
+['I = P / 4πr²','Inverse square law: twice as far, a quarter as bright.'],
+['R + A + T = 1','Light hitting a material is reflected, absorbed or transmitted.'],
+['M = fₒ / fₑ','Magnification of a simple telescope.'],
+['R = ((n₁−n₂)/(n₁+n₂))²','Share of light reflected when hitting a surface head-on.'],
+['tan θʙ = n₂ / n₁','Brewster\'s angle: reflected light is fully polarised.']];
+const floaters=FORMULAS.map((q,i)=>({q,x:(i%4+.25+Math.random()*.5)/4,y:(Math.floor(i/4)+.2+Math.random()*.6)/4,ph:Math.random()*TAU,box:null}));
+function drawFormulas(dt,strong){
+ const c=C(),st=stage();
+ floaters.forEach((o,i)=>{
+  o.y-=.008*dt;if(o.y<-.05)o.y=1.05;o.box=null;if((!strong&&i%3)||(W<760&&i%2))return;
+  const x=st.x+o.x*st.w+Math.sin(T*.5+o.ph)*12,y=st.y+o.y*st.h;
+  g.globalAlpha=strong?.92:.14;
+  text(o.q[0],x,y,i%3===0?c.gold:i%3===1?c.accent:c.ink,(W<760?12:14)+(i%2)*2,'center','monospace',700);
+  if(strong){const w=g.measureText(o.q[0]).width;o.box=[x-w/2-8,y-14,w+16,28]}
+ });
+ g.globalAlpha=1;
+}
+
+/* ---------- ray / surface maths ---------- */
+const SPECTRUM=[['#ff3030',1.500],['#ff8c1a',1.512],['#ffe11a',1.524],['#35d94a',1.537],['#1ab8ff',1.552],['#4456ff',1.566],['#a43cff',1.582]];
+function hitSegment(p,d,a,b){
+ const ex=b[0]-a[0],ey=b[1]-a[1],den=d[0]*ey-d[1]*ex;if(Math.abs(den)<1e-9)return null;
+ const t=((a[0]-p[0])*ey-(a[1]-p[1])*ex)/den,s=((a[0]-p[0])*d[1]-(a[1]-p[1])*d[0])/den;
+ return t>.01&&s>=0&&s<=1?t:null;
+}
+const reflect=(d,n)=>{const k=2*(d[0]*n[0]+d[1]*n[1]);return[d[0]-k*n[0],d[1]-k*n[1]]};
+function refract(d,n,eta){ // n faces the incoming ray
+ const ci=-(d[0]*n[0]+d[1]*n[1]),k=1-eta*eta*(1-ci*ci);if(k<0)return null;
+ const m=eta*ci-Math.sqrt(k);return[eta*d[0]+m*n[0],eta*d[1]+m*n[1]];
+}
+// send one ray through a glass polygon
+function trace(p,d,pts,n,col,w){
+ let inside=false;
+ for(let k=0;k<6;k++){
+  let best=null,edge;
+  pts.forEach((a,i)=>{const b=pts[(i+1)%pts.length],t=hitSegment(p,d,a,b);if(t!==null&&(best===null||t<best)){best=t;edge=[a,b]}});
+  if(best===null){ray(p[0],p[1],p[0]+d[0]*2000,p[1]+d[1]*2000,col,w);return}
+  const q=[p[0]+d[0]*best,p[1]+d[1]*best];ray(p[0],p[1],q[0],q[1],col,w);
+  let nx=edge[1][1]-edge[0][1],ny=edge[0][0]-edge[1][0],L=Math.hypot(nx,ny);nx/=L;ny/=L;
+  if(nx*d[0]+ny*d[1]>0){nx=-nx;ny=-ny}
+  const out=refract(d,[nx,ny],inside?n:1/n);
+  if(out){d=out;inside=!inside}else d=reflect(d,[nx,ny]);
+  p=q;
+ }
+}
+
+/* ---------- mirrors and lenses (shared ray diagram) ---------- */
+function imageOf(u,fl){const den=1/fl-1/u;return Math.abs(den)<1e-4?1e6:1/den}
+function candle(x,base,h,alpha,col){
+ g.globalAlpha=alpha;line(x,base,x,base-h,col,6);
+ const s=Math.sign(h)||1;poly([[x,base-h-s*14],[x-10,base-h+s*2],[x+10,base-h+s*2]],col);g.globalAlpha=1;
+}
+function opticsDraw(isMirror){
+ const c=C(),st=stage(),fl=S.kind==='plane'?1e9:(S.kind==='convex'?(isMirror?-1:1):(isMirror?1:-1))*S.fl;
+ const ox=st.x+st.w*(isMirror?.62:.5),oy=st.y+st.h*.52,k=Math.min(st.w/(isMirror?170:200),st.h/95);
+ const X=x=>ox+x*k,Y=y=>oy-y*k;
+ const u=S.u,ho=15,v=S.kind==='plane'?-u:imageOf(u,fl),m=-v/u,hi=m*ho,xi=isMirror?-v:v,dir=isMirror?-1:1;
+ line(st.x,oy,st.x+st.w,oy,c.grid,1.5);
+ // the mirror or lens
+ const hh=Math.min(st.h*.42,42*k);
+ if(isMirror){
+  const bend=S.kind==='concave'?-26:S.kind==='convex'?26:0;
+  g.strokeStyle=c.accent;g.lineWidth=5;g.beginPath();g.moveTo(ox+bend,oy-hh);g.quadraticCurveTo(ox-bend,oy,ox+bend,oy+hh);g.stroke();
+  for(let i=-hh;i<=hh;i+=14){const t=(i+hh)/(2*hh),x=ox+bend*((1-t)*(1-t)-2*t*(1-t)+t*t);line(x+3,oy+i,x+12,oy+i+8,c.dim,1.5)}
+ }else{
+  g.beginPath();g.moveTo(ox,oy-hh);
+  if(S.kind==='convex'){g.quadraticCurveTo(ox+28,oy,ox,oy+hh);g.quadraticCurveTo(ox-28,oy,ox,oy-hh)}
+  else{g.lineTo(ox+15,oy-hh);g.quadraticCurveTo(ox+1,oy,ox+15,oy+hh);g.lineTo(ox-15,oy+hh);g.quadraticCurveTo(ox-1,oy,ox-15,oy-hh)}
+  g.closePath();g.fillStyle=c.glass;g.fill();g.strokeStyle=c.accent;g.lineWidth=2;g.stroke();
+ }
+ if(S.kind!=='plane'){
+  const marks=isMirror?[[-fl,'F'],[-2*fl,'C']]:[[-S.fl,'F'],[S.fl,'F'],[-2*S.fl,'2F'],[2*S.fl,'2F']];
+  marks.forEach(([x,l])=>{disc(X(x),oy,4,c.gold);text(l,X(x),oy+17,c.gold,13)});
+ }
+ candle(X(-u),oy,ho*k,1,c.green);text('object',X(-u),oy+34,c.green,12);
+ // principal rays
+ const tip=[X(-u),Y(ho)];
+ const heights=S.kind==='plane'?[ho,0,-ho*.6]:[ho,0,hi];
+ heights.forEach((yh,i)=>{
+  if(Math.abs(yh)>60)return;
+  const col=['#ff3b5c','#ffb020','#22c7ff'][i],hx=ox,hy=Y(yh);
+  ray(tip[0],tip[1],hx,hy,col,2);
+  const slope=(Y(hi)-hy)/(X(xi)-hx);if(!isFinite(slope))return;
+  const far=dir*1400;ray(hx,hy,hx+far,hy+slope*far,col,2);
+  if(v<0){const reach=Math.sign(X(xi)-hx)*Math.min(Math.abs(X(xi)-hx),1400);line(hx,hy,hx+reach,hy+slope*reach,col,1.5,[6,6])}
+ });
+ if(Math.abs(v)<5000){candle(X(xi),oy,hi*k,v<0?.5:.95,c.red);text(v<0?'virtual image':'real image',clamp(X(xi),st.x+50,st.x+st.w-50),hi>0?oy+34+(Math.abs(X(xi)-X(-u))<80?16:0):oy-hi*k+18+(Math.abs(X(xi)-X(-u))<80?18:0),c.red,12)}
+ // observer
+ text('👁',st.x+(isMirror?28:st.w-28),oy-hh*.75,c.ink,26);
+ const desc=Math.abs(v)>5000?'Image at infinity (rays leave parallel)':`${v<0?'Virtual':'Real'}, ${m<0?'inverted':'upright'}, ${Math.abs(Math.abs(m)-1)<.03?'same size':Math.abs(m)>1?'magnified':'diminished'}`;
+ set('live',Math.abs(v)>5000?`u = f, so 1/v = 0\nThe image is at infinity.`:
+  S.kind==='plane'?`v = −u = −${f(u,0)} cm\nm = +1\nSame size, same distance behind`:
+  `1/v = 1/f − 1/u\n1/v = 1/(${fl}) − 1/${u}\nv = ${f(v)} cm\nm = −v/u = ${f(m,2)}\nimage height = ${f(hi)} cm`);
+ set('note',desc);
+}
+function opticsPanel(isMirror){
+ S={kind:isMirror?'concave':'convex'};
+ const uses={concave:isMirror?'Used in torches, headlights, dentist and shaving mirrors, and reflecting telescopes.':'Used in glasses for short sight and in door peepholes.',
+  convex:isMirror?'Used as car wing mirrors and shop security mirrors: they show a wide view.':'Used in magnifying glasses, cameras, projectors, your eye and long-sight glasses.',plane:'Used in dressing mirrors and periscopes.'};
+ const list=isMirror?[['concave','Concave'],['convex','Convex'],['plane','Flat']]:[['convex','Convex (converging)'],['concave','Concave (diverging)']];
+ panel(isMirror?'Curved mirrors':'Lenses','Drag the candle on the screen or use the sliders. Solid lines are real light; dashed lines show where it seems to come from.',
+  choices(list,S.kind,k=>{S.kind=k;$('use').textContent=uses[k]})+slider('u','Object distance u',5,90,1,50,'cm')+slider('fl','Focal length (size of f)',10,35,1,20,'cm')+
+  `<div class="live" id="live"></div><p id="use">${uses[S.kind]}</p><p>Signs: real is positive. f is + for a ${isMirror?'concave mirror':'convex lens'}, − for a ${isMirror?'convex mirror':'concave lens'}. v is − for a virtual image.</p>`);
+ bind('u');bind('fl');
+}
+function opticsDrag(x,isMirror){const st=stage(),ox=st.x+st.w*(isMirror?.62:.5),k=Math.min(st.w/(isMirror?170:200),st.h/95);put('u',Math.round(clamp((ox-x)/k,5,90)))}
+
+/* ---------- SCENES ---------- */
+const MEDIA={air:['Air',1.0003,'transparent'],water:['Water',1.333,'rgba(50,140,255,.24)'],glass:['Glass',1.52,'rgba(140,220,230,.24)'],diamond:['Diamond',2.42,'rgba(210,190,255,.3)']};
+const SCENES={
+home:{name:'✨ Home',
+ init(){S={};panel('What is light?','Light is an electromagnetic wave that also arrives in packets called photons. In empty space it travels at about 300,000 km every second.',
+  `<p><b>Tap a floating formula</b> to see what it means, or pick an experiment:</p><div class="row">${['reflect','refract','matter','mirror','lens','prism','calc','apps','quiz'].map(k=>`<button data-go="${k}">${SCENES[k].name}</button>`).join('')}</div>`);
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))},
+ draw(){
+  const st=stage(),s=Math.min(st.w,st.h)*.2,cx=st.x+st.w/2,cy=st.y+st.h*.55;
+  const P=[[cx,cy-s],[cx+s*1.1,cy+s*.9],[cx-s*1.1,cy+s*.9]];
+  poly(P,C().glass,C().accent);
+  const tx=cx-s*.55,ty=cy-s*.05,a=(20+Math.sin(T*.4)*4)*RAD,d=[Math.cos(-a),Math.sin(-a)];
+  const start=[tx-d[0]*900,ty-d[1]*900];
+  SPECTRUM.forEach(([col,n])=>trace([start[0],start[1]],d,P,n,col,2));
+  ray(start[0],start[1],tx,ty,light?'#64748b':'#ffffff',4);
+ }},
+
+reflect:{name:'🪞 Reflection',
+ init(){S={rough:'smooth'};panel('Reflection','Light bounces off a surface. Drag the torch around.',
+  slider('ang','Angle of incidence θᵢ',0,85,1,40,'°')+choices([['smooth','Smooth mirror'],['rough','Rough surface']],'smooth',k=>S.rough=k)+
+  `<div class="live" id="live"></div><p><b>Smooth</b> surfaces give <i>specular</i> reflection, so you see images. <b>Rough</b> surfaces scatter light in all directions (<i>diffuse</i>), which is why you can see a page from anywhere. Each tiny patch still obeys the same law.</p>`);bind('ang')},
+ drag(x,y){const st=stage(),cx=st.x+st.w/2,cy=st.y+st.h*.72;put('ang',Math.round(clamp(Math.abs(Math.atan2(x-cx,cy-y))/RAD,0,85)))},
+ draw(){
+  const c=C(),st=stage(),cx=st.x+st.w/2,cy=st.y+st.h*.72,R=Math.min(st.h*.62,st.w*.46),a=S.ang*RAD,rough=S.rough==='rough';
+  const sx=cx-Math.sin(a)*R,sy=cy-Math.cos(a)*R;
+  box(st.x+10,cy,st.w-20,12,3,rough?'#a07855':'#9fc6e8');
+  if(!rough){
+   line(cx,cy,cx,cy-R*1.02,c.dim,1.5,[7,7]);text('normal',cx,cy-R*1.02-10,c.dim,12);
+   ray(sx,sy,cx,cy,c.beam,3);ray(cx,cy,cx+Math.sin(a)*R*1.3,cy-Math.cos(a)*R*1.3,c.beam,3);
+   if(S.ang>3){arc(cx,cy,60,-Math.PI/2-a,-Math.PI/2,c.gold,`θᵢ ${S.ang}°`);arc(cx,cy,74,-Math.PI/2,-Math.PI/2+a,c.green,`θᵣ ${S.ang}°`)}
+  }else{
+   const d=[Math.sin(a),Math.cos(a)],pts=[];
+   for(let x=st.x+10,i=0;x<=st.x+st.w-10;x+=18,i++)pts.push([x,cy+Math.sin(i*12.9)*7]);
+   g.strokeStyle='#d6a77a';g.lineWidth=4;g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](p[0],p[1]));g.stroke();
+   for(let off=-48;off<=48;off+=24){
+    const p=[sx+off*Math.cos(a),sy-off*Math.sin(a)];
+    for(let i=0;i<pts.length-1;i++){const t=hitSegment(p,d,pts[i],pts[i+1]);if(t===null)continue;
+     const q=[p[0]+d[0]*t,p[1]+d[1]*t];let nx=pts[i+1][1]-pts[i][1],ny=pts[i][0]-pts[i+1][0],L=Math.hypot(nx,ny);nx/=L;ny/=L;
+     const r=reflect(d,[nx,ny]);ray(p[0],p[1],q[0],q[1],c.beam,2);ray(q[0],q[1],q[0]+r[0]*R,q[1]-Math.abs(r[1])*R,c.beam,2,.8);break}
+   }
+  }
+  torch(sx,sy,Math.atan2(cy-sy,cx-sx));
+  set('live',rough?`Parallel rays hit bumps at\ndifferent angles, so they\nleave in different directions.`:`θᵢ = θᵣ\n${S.ang}° = ${S.ang}°\nangle to the mirror = ${90-S.ang}°`);
+ }},
+
+refract:{name:'🌊 Refraction',
+ init(){S={m1:'air',m2:'water'};
+  const opts=k=>Object.entries(MEDIA).map(([id,m])=>`<option value="${id}" ${id===k?'selected':''}>${m[0]} (n = ${f(m[1],2)})</option>`).join('');
+  panel('Refraction','Light changes speed when it enters a new material, so it bends. Drag the torch.',
+  `<div class="ctl"><label>Light starts in</label><select id="m1">${opts('air')}</select></div><div class="ctl"><label>and enters</label><select id="m2">${opts('water')}</select></div>`+
+  slider('ang','Angle of incidence θ₁',0,89,1,45,'°')+`<div class="row"><button id="tir" class="go">Show total internal reflection</button></div><div class="live" id="live"></div>`);
+  bind('ang');['m1','m2'].forEach(i=>$(i).onchange=e=>S[i]=e.target.value);
+  $('tir').onclick=()=>{S.m1=$('m1').value='water';S.m2=$('m2').value='air';put('ang',60)}},
+ drag(x,y){const st=stage(),cx=st.x+st.w/2,cy=st.y+st.h*.5;put('ang',Math.round(clamp(Math.abs(Math.atan2(x-cx,cy-y))/RAD,0,89)))},
+ draw(){
+  const c=C(),st=stage(),cx=st.x+st.w/2,cy=st.y+st.h*.5,R=Math.min(st.h*.46,st.w*.44),a=S.ang*RAD;
+  const[N1,n1,col1]=MEDIA[S.m1],[N2,n2,col2]=MEDIA[S.m2];
+  g.fillStyle=col1;g.fillRect(0,0,W,cy);g.fillStyle=col2;g.fillRect(0,cy,W,H-cy);line(0,cy,W,cy,c.accent,2);
+  line(cx,cy-R,cx,cy+R,c.dim,1.5,[7,7]);
+  const sx=cx-Math.sin(a)*R,sy=cy-Math.cos(a)*R,sin2=n1*Math.sin(a)/n2,tir=sin2>1,b=tir?0:Math.asin(sin2);
+  let refl=1;if(!tir){const ci=Math.cos(a),ct=Math.cos(b);refl=(((n1*ci-n2*ct)/(n1*ci+n2*ct))**2+((n1*ct-n2*ci)/(n1*ct+n2*ci))**2)/2}
+  ray(sx,sy,cx,cy,c.beam,3.5);
+  if(refl>.004)ray(cx,cy,cx+Math.sin(a)*R,cy-Math.cos(a)*R,c.beam,3.5,clamp(.18+refl*.82,0,1));
+  if(!tir){ray(cx,cy,cx+Math.sin(b)*R,cy+Math.cos(b)*R,c.beam,3.5,clamp(1.1-refl,0,1));if(S.ang>3)arc(cx,cy,66,Math.PI/2-b,Math.PI/2,c.green,`θ₂ ${f(b/RAD)}°`)}
+  if(S.ang>3)arc(cx,cy,52,-Math.PI/2-a,-Math.PI/2,c.gold,`θ₁ ${S.ang}°`);
+  torch(sx,sy,Math.atan2(cy-sy,cx-sx));
+  text(`${N1}  n = ${f(n1,2)}`,st.x+16,cy-18,c.ink,14,'left');text(`${N2}  n = ${f(n2,2)}`,st.x+16,cy+20,c.ink,14,'left');
+  const crit=n1>n2?Math.asin(n2/n1)/RAD:null;
+  set('live',`n₁ sin θ₁ = n₂ sin θ₂\n${f(n1,2)} × sin ${S.ang}° = ${f(n2,2)} × sin θ₂\n${tir?'sin θ₂ = '+f(sin2,2)+' > 1: impossible!':'θ₂ = '+f(b/RAD)+'°'}\nreflected: ${f(refl*100,0)}%\nspeed in ${N1}: ${f(CLIGHT/n1/1000,0)} km/s\nspeed in ${N2}: ${f(CLIGHT/n2/1000,0)} km/s`+(crit?`\ncritical angle: ${f(crit)}°`:''));
+  set('note',tir?'✨ Total internal reflection: all the light stays inside.':n2>n1?'Slows down and bends towards the normal.':n2<n1?'Speeds up and bends away from the normal.':'Same material: no bending.');
+ }},
+
+matter:{name:'🧊 Transparency',
+ init(){S={mode:'mat',mat:'clear',lamp:'white',obj:'red'};this.ui()},
+ MATS:{clear:['Clear glass','Transparent',.90,.08,.02,'You can see clearly through it: windows, lenses.'],frost:['Frosted glass','Translucent',.60,.15,.25,'Light gets through but is scattered, so shapes blur: bathroom windows, tracing paper.'],wood:['Wood','Opaque',0,.35,.65,'No light gets through, so it casts a shadow.'],metal:['Polished metal','Opaque and shiny',0,.92,.08,'Almost all the light bounces straight off.']},
+ COL:{white:[255,255,255],red:[255,40,40],green:[40,220,70],blue:[50,100,255],yellow:[255,225,30],black:[14,14,14]},
+ ui(){
+  const mats=S.mode==='mat';
+  panel('Transparency and colour','What happens to light depends on what it hits.',
+   choices([['mat','Materials'],['col','Colours']],S.mode,k=>{S.mode=k;this.ui()})+
+   (mats?choices(Object.entries(this.MATS).map(([k,v])=>[k,v[0]]),S.mat,k=>S.mat=k)
+    :`<p>Light colour:</p>`+choices([['white','White'],['red','Red'],['green','Green'],['blue','Blue']].map(([a,b])=>['l'+a,b]),'l'+S.lamp,k=>S.lamp=k.slice(1))+
+     `<p>Object colour in white light:</p>`+choices([['white','White'],['red','Red'],['green','Green'],['blue','Blue'],['yellow','Yellow'],['black','Black']].map(([a,b])=>['o'+a,b]),'o'+S.obj,k=>S.obj=k.slice(1)))+
+   `<div class="live" id="live"></div><p id="about"></p>`);
+ },
+ draw(){
+  const c=C(),st=stage(),cy=st.y+st.h*.5,x0=st.x+st.w*.12,mx=st.x+st.w*.5,h=Math.min(st.h*.34,130);
+  if(S.mode==='mat'){
+   const[name,type,Tr,R,A,about]=this.MATS[S.mat],w=30,wall=st.x+st.w*.88;
+   box(wall,cy-h*1.3,10,h*2.6,3,'#94a3b8');
+   if(Tr){g.globalAlpha=Tr*.5;box(wall-6,cy-h*.7,6,h*1.4,3,'#fff6c2');g.globalAlpha=1}
+   for(let i=-2;i<=2;i++){
+    const y=cy+i*h*.28;ray(x0+18,y,mx-w/2,y,'#ffd84a',2.5);
+    ray(mx-w/2,y-4,S.mat==='metal'?x0+30:mx-w/2-st.w*.2,y-(S.mat==='metal'?16:36+i*14),'#ffd84a',2.5,R);
+    if(S.mat==='clear')ray(mx+w/2,y,wall,y,'#ffd84a',2.5,Tr);
+    if(S.mat==='frost')[-.34,-.12,.12,.34].forEach(s=>ray(mx+w/2,y,wall,y+(wall-mx)*s,'#ffd84a',1.5,.32));
+   }
+   text('💡',x0,cy,c.ink,38);
+   box(mx-w/2,cy-h,w,h*2,6,S.mat==='clear'?'rgba(140,220,255,.28)':S.mat==='frost'?'rgba(225,235,245,.66)':S.mat==='wood'?'#8b5a2b':'#cbd5e1');
+   text(`${name}: ${type}`,mx,cy+h+26,c.ink,15);text('screen',wall+5,cy+h*1.3+14,c.dim,12);
+   set('live',`reflected   ${f(R*100,0)}%\nabsorbed    ${f(A*100,0)}%\ntransmitted ${f(Tr*100,0)}%\nR + A + T = 100%`);set('about',about+' Percentages are typical examples.');
+  }else{
+   const L=this.COL[S.lamp],O=this.COL[S.obj],seen=L.map((v,i)=>Math.round(v*O[i]/255)),rgb=a=>`rgb(${a})`,ox=st.x+st.w*.55,ex=st.x+st.w*.86,dark=Math.max(...seen)<60;
+   for(let i=-2;i<=2;i++){ray(x0+18,cy+i*14,ox-50,cy+i*24,rgb(L),3);if(!dark)ray(ox+50,cy+i*24,ex-26,cy+i*8,rgb(seen),3)}
+   text('🔦',x0,cy,c.ink,38);disc(ox,cy,56,rgb(seen));g.strokeStyle=c.dim;g.lineWidth=2;g.stroke();text('👁',ex,cy,c.ink,42);
+   text('what you see',ox,cy+84,c.ink,14);
+   const name=dark?'black':Object.entries(this.COL).sort((p,q)=>Math.hypot(...p[1].map((v,i)=>v-seen[i]))-Math.hypot(...q[1].map((v,i)=>v-seen[i])))[0][0];
+   set('live',`${S.lamp} light on a ${S.obj} object\nlooks ${name}`);set('about','An object\'s colour is the light it reflects. It absorbs the rest. This is a simplified three-colour model; real dyes reflect a range of wavelengths.');
+  }
+ }},
+
+mirror:{name:'🔍 Mirrors',init(){opticsPanel(true)},draw(){opticsDraw(true)},drag(x){opticsDrag(x,true)}},
+lens:{name:'👓 Lenses',init(){opticsPanel(false)},draw(){opticsDraw(false)},drag(x){opticsDrag(x,false)}},
+
+prism:{name:'🌈 Prism',
+ init(){S={};panel('Dispersion','White light is a mix of colours. Glass slows each colour by a slightly different amount, so violet bends most and red least.',
+  slider('tilt','Beam angle',-5,40,1,20,'°')+slider('spread','Colour spread (exaggerate)',1,3,.1,1.6,'×')+`<div class="live">red    n ≈ 1.50\nviolet n ≈ 1.58</div><p>Raindrops do the same, with one reflection inside, making a rainbow about 42° around the point opposite the Sun. The spread here is larger than in real glass so you can see it.</p>`);bind('tilt');bind('spread')},
+ draw(){
+  const c=C(),st=stage(),s=Math.min(st.w*.2,st.h*.34),cx=st.x+st.w*.45,cy=st.y+st.h*.5;
+  const P=[[cx,cy-s],[cx+s*1.15,cy+s],[cx-s*1.15,cy+s]];poly(P,c.glass,c.accent);
+  const tx=cx-s*.575,ty=cy,a=S.tilt*RAD,d=[Math.cos(-a),Math.sin(-a)],start=[tx-d[0]*700,ty-d[1]*700];
+  SPECTRUM.forEach(([col,n])=>trace([start[0],start[1]],d,P,1.54+(n-1.54)*S.spread,col,2));
+  ray(start[0],start[1],tx,ty,light?'#64748b':'#ffffff',5);
+  text('white light',st.x+60,clamp(ty-d[1]*(tx-st.x-60)/d[0]+22,st.y+20,st.y+st.h),c.ink,13);
+ }},
+
+calc:{name:'🧮 Calculator',
+ TOOLS:{
+  optic:['Mirror / lens',[['f','Focal length f (cm, − for diverging)',20],['u','Object distance u (cm)',30]],({f:F,u})=>{if(!F||u<=0)return'Enter f ≠ 0 and u > 0';if(Math.abs(u-F)<1e-9)return'u = f: image at infinity';const v=1/(1/F-1/u),m=-v/u;return`1/v = 1/${F} − 1/${u}\nv = ${f(v,2)} cm\nm = ${f(m,2)}\n${v>0?'real':'virtual'}, ${m<0?'inverted':'upright'}`}],
+  snell:['Snell\'s law',[['a','n₁',1],['b','n₂',1.33],['t','Angle θ₁ (°)',45]],({a,b,t})=>{if(a<1||b<1||t<0||t>90)return'Use n ≥ 1 and an angle 0–90°';const s=a*Math.sin(t*RAD)/b;return s>1?`sin θ₂ = ${f(s,3)} > 1\nTotal internal reflection`:`θ₂ = ${f(Math.asin(s)/RAD,2)}°`}],
+  crit:['Critical angle',[['a','n of the dense material',1.5],['b','n outside',1]],({a,b})=>a>b&&b>=1?`θc = sin⁻¹(${b}/${a})\n= ${f(Math.asin(b/a)/RAD,2)}°`:'Needs n inside > n outside ≥ 1'],
+  speed:['Speed in a material',[['n','Refractive index n',1.5],['l','Wavelength in vacuum (nm)',600]],({n,l})=>n>=1&&l>0?`v = c/n = ${f(CLIGHT/n/1000,0)} km/s\nwavelength inside = ${f(l/n)} nm\nfrequency = ${f(CLIGHT/(l*1e-9)/1e12)} THz`:'Use n ≥ 1'],
+  photon:['Photon energy',[['l','Wavelength (nm)',500]],({l})=>l>0?`f = c/λ = ${f(CLIGHT/(l*1e-9)/1e12)} THz\nE = hf = ${(6.62607015e-34*CLIGHT/(l*1e-9)).toExponential(2)} J\n= ${f(1239.84/l,2)} eV\n${l<380?'ultraviolet or shorter':l>750?'infrared or longer':'visible light'}`:'Enter a positive wavelength'],
+  time:['Light travel time',[['d','Distance (km)',149600000]],({d})=>{if(d<0)return'Enter a positive distance';const s=d*1000/CLIGHT;return s<1?`${f(s*1000,3)} ms`:s<120?`${f(s,2)} s`:`${Math.floor(s/60)} min ${f(s%60,0)} s`}],
+  bright:['Brightness',[['p','Lamp light output (lumens)',800],['r','Distance (m)',2]],({p,r})=>p>=0&&r>0?`E = Φ / 4πr²\n= ${f(p/(4*Math.PI*r*r),2)} lux\n(light spread evenly in all directions)`:'Distance must be above 0']},
+ init(){S={tool:'optic'};this.ui()},
+ ui(){
+  const[,inputs]=this.TOOLS[S.tool];
+  panel('Light calculator','Pick a formula, type your numbers and the working appears.',
+   choices(Object.entries(this.TOOLS).map(([k,v])=>[k,v[0]]),S.tool,k=>{S.tool=k;this.ui()})+inputs.map(([id,l,v])=>`<div class="ctl"><label for="in-${id}">${l}</label><input type="number" step="any" id="in-${id}" value="${v}"></div>`).join('')+`<div class="live" id="live"></div>`);
+  const run=()=>{const vals={};inputs.forEach(([id])=>vals[id]=parseFloat($('in-'+id).value));set('live',Object.values(vals).some(isNaN)?'Fill in every box':this.TOOLS[S.tool][2](vals))};
+  inputs.forEach(([id])=>$('in-'+id).oninput=run);setTimeout(run);
+ },
+ draw(){
+  const c=C(),st=stage(),cx=st.x+st.w/2,cy=st.y+st.h/2;
+  for(let i=0;i<4;i++){const r=((T*50+i*60)%240);g.globalAlpha=(1-r/240)*.5;g.strokeStyle=c.gold;g.lineWidth=2;g.beginPath();g.arc(cx,cy,30+r,0,TAU);g.stroke()}g.globalAlpha=1;text('💡',cx,cy,c.ink,54);
+ }},
+
+apps:{name:'🛠 Applications',
+ LIST:{fibre:['Optical fibre','Total internal reflection traps light inside a thin glass thread. Fibres carry internet traffic under the oceans and let doctors see inside the body.'],
+  periscope:['Periscope','Two flat mirrors at 45° let you see over a wall or from a submarine.'],
+  eye:['Eyeglasses','A short-sighted eye focuses in front of the retina; a concave lens fixes it. A long-sighted eye focuses behind; a convex lens fixes it.'],
+  scope:['Telescope','A big objective lens makes an image and an eyepiece magnifies it. Magnification = fₒ ÷ fₑ. The image appears upside down.'],
+  cooker:['Solar cooker','A parabolic mirror sends all parallel sunlight to one point, which gets very hot. The same shape is used in satellite dishes and telescopes.'],
+  car:['Car mirrors','A convex mirror shows a much wider view than a flat one, but things look smaller and farther away than they are.']},
+ init(){S={app:'fibre'};this.ui()},
+ ui(){
+  const[n,about]=this.LIST[S.app];
+  panel('Light at work',about,choices(Object.entries(this.LIST).map(([k,v])=>[k,v[0]]),S.app,k=>{S.app=k;this.ui()})+
+   (S.app==='fibre'?slider('fa','Ray angle to the fibre axis',10,70,1,25,'°'):S.app==='eye'?choices([['short','Short sight'],['long','Long sight']],'short',k=>S.defect=k)+`<div class="row"><button id="wear">👓 Put glasses on</button></div>`:S.app==='scope'?slider('fe','Eyepiece focal length',5,25,1,10,'cm'):'')+`<div class="live" id="live"></div>`);
+  if(S.app==='fibre')bind('fa');if(S.app==='scope')bind('fe');
+  if(S.app==='eye'){S.defect='short';S.wear=false;$('wear').onclick=()=>{S.wear=!S.wear;$('wear').classList.toggle('on',S.wear);$('wear').textContent=S.wear?'👓 Glasses on':'👓 Put glasses on'}}
+ },
+ draw(){
+  const c=C(),st=stage(),x=st.x+st.w/2,y=st.y+st.h/2,w=Math.min(st.w*.9,760),h=Math.min(st.h*.8,420),L=x-w/2,R=x+w/2,sun='#ffd84a';
+  if(S.app==='fibre'){
+   const d=Math.min(h*.14,44);box(L,y-d,w,d*2,d,c.glass);line(L,y-d,R,y-d,c.accent,3);line(L,y+d,R,y+d,c.accent,3);
+   const t=Math.tan(S.fa*RAD),inc=90-S.fa,crit=Math.asin(1/1.48)/RAD,trapped=inc>crit;
+   if(trapped){let px=L,py=y,dir=-1;for(let n=0;n<80&&px<R;n++){const ty=y+dir*d,nx=px+Math.abs(ty-py)/t;if(nx>R){ray(px,py,R,py+dir*(R-px)*t,c.beam,3);break}ray(px,py,nx,ty,c.beam,3);px=nx;py=ty;dir=-dir}}
+   else{const q=L+d/t,out=Math.asin(1.48*Math.sin(inc*RAD)),len=h*.3;ray(L,y,q,y-d,c.beam,3);ray(q,y-d,q+Math.sin(out)*len,y-d-Math.cos(out)*len,c.beam,3,.9);ray(q,y-d,q+d/t,y,c.beam,2,.3)}
+   set('live',`at the wall: ${inc}° from normal\ncritical angle (glass 1.48\nto air) = ${f(crit)}°\n${trapped?'✔ Trapped inside':'✘ Leaks out'}\n\nReal fibres wrap the core in a\nglass cladding (n ≈ 1.46).`);
+  }else if(S.app==='periscope'){
+   const top=y-h*.36,bot=y+h*.36,px=x,wd=36;
+   line(px-wd,top-wd,px-wd,bot+wd,c.dim,3);line(px+wd,top+wd,px+wd,bot-wd,c.dim,3);box(px+wd+30,top+60,26,bot-top-10,2,'#8b5a2b');text('wall',px+wd+43,bot+66,c.dim,12);
+   line(px-wd,top+wd,px+wd,top-wd,c.accent,6);line(px-wd,bot+wd,px+wd,bot-wd,c.accent,6);
+   [-14,0,14].forEach(o=>{ray(R,top+o,px-o,top+o,sun,2.5);ray(px-o,top+o,px-o,bot+o,sun,2.5);ray(px-o,bot+o,L+40,bot+o,sun,2.5)});
+   text('🌳',R-6,top-34,c.ink,40);text('👁',L+20,bot,c.ink,36);set('live','each mirror: θᵢ = θᵣ = 45°\nbeam turns 90° twice');
+  }else if(S.app==='eye'){
+   const r=Math.min(h*.32,w*.2),ex=x+r*.3,short=S.defect==='short',retina=ex+r;
+   disc(ex,y,r,c.glass);g.strokeStyle=c.accent;g.lineWidth=3;g.beginPath();g.arc(ex,y,r,0,TAU);g.stroke();
+   line(retina-4,y-r*.4,retina-4,y+r*.4,c.red,6);text('retina',retina+12,y+r*.55,c.red,12,'left');
+   const lx=ex-r,focus=S.wear?retina-4:short?retina-r*.55:retina+r*.6,gx=lx-r*.6;
+   g.beginPath();g.ellipse(lx+8,y,9,r*.45,0,0,TAU);g.fillStyle=c.glass;g.fill();g.strokeStyle=c.accent;g.lineWidth=2;g.stroke();
+   if(S.wear){ if(short){poly([[gx-8,y-r*.6],[gx+8,y-r*.6],[gx+3,y],[gx+8,y+r*.6],[gx-8,y+r*.6],[gx-3,y]],c.glass,c.gold)}else{g.beginPath();g.ellipse(gx,y,10,r*.6,0,0,TAU);g.fillStyle=c.glass;g.fill();g.strokeStyle=c.gold;g.stroke()}}
+   [-.34,-.17,.17,.34].forEach(o=>{const y0=y+o*r,y1=y+o*r*(S.wear?(short?1.16:.86):1);ray(L,y0,S.wear?gx:lx+8,y0,sun,2);if(S.wear)ray(gx,y0,lx+8,y1,sun,2);
+    const s=(y-y1)/(focus-lx-8),end=Math.min(retina-4,focus+r*.25);ray(lx+8,y1,end,y1+s*(end-lx-8),sun,2);if(focus>retina)line(end,y1+s*(end-lx-8),focus,y,sun,1,[4,5])});
+   disc(focus,y,6,c.green);
+   set('live',S.wear?`✔ Focus lands on the retina\n${short?'concave lens: negative power':'convex lens: positive power'}`:`Focus is ${short?'in front of':'behind'} the retina\nso things look blurred`);
+  }else if(S.app==='scope'){
+   const fo=60,fe=S.fe,k=w*.8/(fo+25),x1=L+w*.12,x2=x1+(fo+fe)*k,a=Math.min(h*.2,50),img=a*.9;
+   [[x1,a*1.7],[x2,a*1.2]].forEach(([lx,r])=>{g.beginPath();g.ellipse(lx,y,11,r,0,0,TAU);g.fillStyle=c.glass;g.fill();g.strokeStyle=c.accent;g.lineWidth=2;g.stroke()});
+   line(L,y,R,y,c.grid,1);
+   // parallel light from a distant star, slightly off-axis
+   const fx=x1+fo*k,off=img*.55,slope=off/(fo*k),sl2=-off/(fe*k);
+   [-a,0,a].forEach(o=>{const y1=y+o,y2=y1+(y+off-y1)/(fx-x1)*(x2-x1);ray(x1-100,y1-100*slope,x1,y1,sun,2);ray(x1,y1,x2,y2,sun,2);ray(x2,y2,x2+90,y2+sl2*90,sun,2)});
+   disc(fx,y+off,5,c.red);text('image',fx,y+off+18,c.red,12);text('objective',x1,y+a*1.7+18,c.dim,12);text('eyepiece',x2,y+a*1.7+18,c.dim,12);
+   set('live',`M = fₒ / fₑ = ${fo} / ${fe}\n= ${f(fo/fe)}×`);
+  }else if(S.app==='cooker'){
+   const s=Math.min(h*.45,w*.35),vy=y+h*.38,fl=s*.6,py=vy-fl;
+   g.strokeStyle=c.accent;g.lineWidth=6;g.beginPath();for(let i=-40;i<=40;i++){const dx=s*i/40;g[i>-40?'lineTo':'moveTo'](x+dx,vy-dx*dx/(4*fl))}g.stroke();
+   [-.92,-.68,-.45,-.22,.22,.45,.68,.92].forEach(k=>{const px=x+k*s,hy=vy-(k*s)**2/(4*fl);ray(px,y-h*.5,px,hy,sun,2.5);ray(px,hy,x,py,'#ff9f45',2)});
+   disc(x,py,13+Math.sin(T*6)*2,'rgba(255,120,30,.6)');text('🍲',x,py,c.ink,30);text('☀️',x,y-h*.5-6,c.ink,34);set('live','every ray parallel to the axis\nreflects through the focus');
+  }else{
+   const ex=x,ey=y+h*.34,half=Math.min(w*.16,110),my=y-h*.05;
+   [[x-w*.25,false,'Flat mirror'],[x+w*.25,true,'Convex mirror']].forEach(([mx,cv_,label])=>{
+    const eye=[mx,ey],rad=half*1.5,pts=[];
+    for(let i=0;i<=20;i++){const px=mx-half*.6+half*1.2*i/20,dx=px-mx;pts.push([px,cv_?my-rad+Math.sqrt(rad*rad-dx*dx):my])}
+    g.strokeStyle=c.accent;g.lineWidth=5;g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](p[0],p[1]));g.stroke();
+    const ends=[0,20].map(i=>{const p=pts[i],d=[p[0]-eye[0],p[1]-eye[1]],l=Math.hypot(...d);let n=cv_?[p[0]-mx,p[1]-(my-rad)]:[0,1];const nl=Math.hypot(...n);n=[n[0]/nl,n[1]/nl];const r=reflect([d[0]/l,d[1]/l],n);return{p,e:[p[0]+r[0]*h*.45,p[1]+r[1]*h*.45]}});
+    poly([eye,ends[0].p,ends[0].e,ends[1].e,ends[1].p],light?'rgba(255,190,40,.2)':'rgba(255,216,74,.14)');
+    ends.forEach(o=>{ray(eye[0],eye[1],o.p[0],o.p[1],sun,1.5);ray(o.p[0],o.p[1],o.e[0],o.e[1],sun,1.5)});
+    text('👁',mx,ey+14,c.ink,28);text(label,mx,ey+44,c.ink,13)});
+   set('live','shaded area = what the driver sees\n(viewing path traced backwards)');
+  }
+ }},
+
+quiz:{name:'🧠 Quiz',
+ Q:[
+  ['A ray hits a flat mirror at 30° to the normal. The angle of reflection is…',['30°','60°','90°','15°'],'Angle of incidence equals angle of reflection.'],
+  ['Light goes from air into water. It…',['slows down and bends towards the normal','speeds up and bends away','slows down and bends away','does not change'],'Water has a higher refractive index.'],
+  ['Which mirror is used as a car wing mirror?',['Convex','Concave','Flat only','Parabolic'],'It gives a wider field of view.'],
+  ['Total internal reflection can happen when light travels…',['from glass towards air','from air towards glass','through a vacuum','only into a mirror'],'It needs a higher index going to a lower one, beyond the critical angle.'],
+  ['Frosted glass is…',['translucent','transparent','opaque','a mirror'],'It lets light through but scatters it.'],
+  ['A red apple in pure blue light looks…',['nearly black','red','blue','white'],'There is no red light for it to reflect.'],
+  ['An object is 30 cm from a convex lens with f = 10 cm. The image distance is…',['15 cm','20 cm','40 cm','7.5 cm'],'1/v = 1/10 − 1/30 = 1/15.'],
+  ['Which colour bends most in a prism?',['Violet','Red','Yellow','All bend equally'],'Glass has a higher index for shorter wavelengths.'],
+  ['Short sight is corrected with a…',['concave lens','convex lens','convex mirror','prism'],'It spreads the rays so they focus farther back.']],
+ init(){S={order:this.Q.map((_,i)=>i).sort(()=>Math.random()-.5),i:0,score:0};this.ask()},
+ ask(){
+  if(S.i>=S.order.length){panel('Your score',`You got <b>${S.score} of ${this.Q.length}</b>. ${S.score>=8?'Brilliant!':S.score>=5?'Good. Revisit the experiments for the rest.':'Play with the experiments, then try again.'}`,`<div class="row"><button class="go" id="again">Play again</button></div>`);$('again').onclick=()=>this.init();return}
+  const[q,o,why]=this.Q[S.order[S.i]],opts=o.slice().sort(()=>Math.random()-.5);
+  panel(`Question ${S.i+1} of ${this.Q.length}`,q,opts.map(t=>`<button class="opt">${t}</button>`).join('')+`<div id="after"></div>`);
+  const bs=[...document.querySelectorAll('.opt')];
+  bs.forEach(b=>b.onclick=()=>{const ok=b.textContent===o[0];if(ok)S.score++;else b.classList.add('wrong');bs.forEach(x=>{x.disabled=true;if(x.textContent===o[0])x.classList.add('right')});
+   $('after').innerHTML=`<p><b>${ok?'Correct!':'Not quite.'}</b> ${why}</p><button class="go" id="nx">Next →</button>`;$('nx').onclick=()=>{S.i++;this.ask()};$('nx').scrollIntoView({block:'nearest'})});
+ },
+ draw(){SCENES.home.draw()}
+}
+};
+
+/* ---------- app ---------- */
+function go(k){key=k;scene=SCENES[k];$('card').classList.add('hidden');$('panel').classList.remove('hidden');scene.init();
+ document.querySelectorAll('#tabs button').forEach(b=>{const on=b.dataset.k===k;b.classList.toggle('on',on);if(on)$('tabs').scrollTo({left:b.offsetLeft-$('tabs').clientWidth/2+b.offsetWidth/2,behavior:'smooth'})})}
+Object.entries(SCENES).forEach(([k,s])=>{const b=document.createElement('button');b.textContent=s.name;b.dataset.k=k;b.onclick=()=>go(k);$('tabs').appendChild(b)});
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶ Play':'⏸ Pause'};
+$('hide').onclick=()=>$('panel').classList.toggle('hidden');
+function theme(v){light=v;document.documentElement.classList.toggle('light',v);$('theme').textContent=v?'🌙 Dark':'☀️ Light';try{localStorage.setItem('light-lab-theme',v?'light':'dark')}catch(e){}}
+$('theme').onclick=()=>theme(!light);
+let dragging=false;
+const hitFormula=e=>floaters.find(o=>o.box&&e.clientX>=o.box[0]&&e.clientX<=o.box[0]+o.box[2]&&e.clientY>=o.box[1]&&e.clientY<=o.box[1]+o.box[3]);
+cv.addEventListener('pointerdown',e=>{
+ const hit=hitFormula(e);if(hit){$('card').innerHTML=`<b>${hit.q[0]}</b>${hit.q[1]}`;$('card').classList.remove('hidden');clearTimeout(go.t);go.t=setTimeout(()=>$('card').classList.add('hidden'),7000);return}
+ if(scene.drag){dragging=true;cv.setPointerCapture(e.pointerId);scene.drag(e.clientX,e.clientY)}});
+cv.addEventListener('pointermove',e=>{if(dragging)scene.drag(e.clientX,e.clientY);cv.style.cursor=hitFormula(e)?'pointer':scene.drag?'grab':''});
+cv.addEventListener('pointerup',()=>dragging=false);cv.addEventListener('pointercancel',()=>dragging=false);
+function resize(){W=innerWidth;H=innerHeight;const d=Math.min(devicePixelRatio||1,2);cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);resize();
+let saved;try{saved=localStorage.getItem('light-lab-theme')}catch(e){}
+theme(saved==='light');go('home');
+let last=performance.now();
+(function loop(now){
+ const dt=paused?0:clamp((now-last)/1000,0,.05);last=now;T+=dt;
+ background();if(key!=='home')drawFormulas(dt,false);scene.draw(dt);if(key==='home')drawFormulas(dt,true);
+ requestAnimationFrame(loop);
+})(last);
+})();
+</script>
+</body>
+</html>
